@@ -32,6 +32,10 @@
 //  （一轮等待期只许发布个位数次阶段变化）。当时另加的临时计数器已于同日删除——
 //  它的用途只是让人从界面上读出发布次数，而那件事测试已经在管了。
 //
+//  ── 2026-12-15：冥想盆（计划 Q 组）──
+//  每一轮写上纸的回应另记进 `archive`（对话历史，加密落盘，只给冥想盆看）；`retire()` 给「删除全部日记」用：
+//  删文件之前先让这一页停下，不让还在路上的那一轮把旧记忆写回去。
+//
 //  已知的产品问题（不在本步解决，别当成已解决）：
 //  一、成页时识别的是**整页**，也就是包含之前已经收下过的内容。真实产品里
 //  魂不该把旧内容再读一遍。怎么切分「这一轮写的」取决于版式决定（用户在哪写、
@@ -240,6 +244,8 @@ final class DiaryPageModel {
     let memory: SoulMemory
     /// 一天没写就提醒一次（上架就绪）。nil = 不提醒（测试默认）。
     private let reminder: WritingReminder?
+    /// 冥想盆的对话历史（计划 Q1）：每一轮写上纸的回应都记一条。只给冥想盆看，从不发给模型。
+    let archive: SoulArchive
 
     /// 最后一次抬笔的时刻，单调时钟。nil 表示笔正在纸上或还没写过。
     private var lastLift: ContinuousClock.Instant?
@@ -265,7 +271,8 @@ final class DiaryPageModel {
         oracle: OracleProvider? = DiaryPageModel.defaultOracle,
         composer: ReplyComposer = ReplyComposer(),
         memory: SoulMemory = SoulMemory(vault: nil),
-        reminder: WritingReminder? = nil
+        reminder: WritingReminder? = nil,
+        archive: SoulArchive = SoulArchive(vault: nil)
     ) {
         self.reader = reader
         self.recognizer = recognizer
@@ -274,6 +281,18 @@ final class DiaryPageModel {
         self.composer = composer
         self.memory = memory
         self.reminder = reminder
+        self.archive = archive
+    }
+
+    /// 让这一页彻底停下（2026-12-15，计划 Q4「删除全部日记」）：取消成页倒计时与识别，
+    /// 并让记忆与对话历史不再写盘。之后这个模型会被整个换掉；不停下的话，还在路上的那一轮会把旧东西写回去。
+    func retire() {
+        countdown?.cancel()
+        countdown = nil
+        recognitionTask?.cancel()
+        recognitionTask = nil
+        memory.retire()
+        archive.retire()
     }
 
     /// 这个构建默认用哪个魂。判断全在 `OracleAssembly` 里，这里只是转发。
@@ -714,10 +733,11 @@ final class DiaryPageModel {
 
     /// 把这一轮的图存进 App 自己的文档目录（diagnostics/），只在 DEBUG。
     /// 用来在 Xcode 里下载容器、看看到底交出去的是什么样的笔迹。不上传、不进任何日志。
+    /// 文件夹名和「删除全部日记」的清单共用一处（`DiaryEraser.diagnosticsFolderName`），删的时候不会漏。
     private static func saveDiagnosticImage(_ png: Data?, round: Int) {
         guard let png,
               let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
-                .appendingPathComponent("diagnostics", isDirectory: true)
+                .appendingPathComponent(DiaryEraser.diagnosticsFolderName, isDirectory: true)
         else { return }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? png.write(to: folder.appendingPathComponent("round-\(round).png"))
@@ -791,6 +811,9 @@ final class DiaryPageModel {
             return
         }
 
+        // 冥想盆的对话历史（Q1）：每一轮写上纸的回应都记一条，包括「看不清」那一轮——那也是对话的一部分，
+        // 而且只在本机。和下面的记忆不同，历史从不发给模型，压记忆也不删它（见 `SoulArchive` 文件头）。
+        archive.record(ArchivedTurn(date: Date(), heard: spoken.heardOnPage, him: spoken.text, topic: spoken.topic))
         // 他读到了什么、这句话的分量、要不要关照（R3 七行回答）。读到的那句印在他那页的页脚（P9）。
         heard = spoken.heardOnPage
         needsCare = spoken.needsCare

@@ -11,6 +11,8 @@
 //    这一项出现之前存下的旧文件照样读得出，按「没报过」算，原有的称呼和对话一样不少。
 //  · 你问过他一次（同日「多一轮神秘感」）：同样只进不退、加密存取后还在、重开后和「报过名字」一起都还在；
 //    旧文件按「没问过」读。
+//  · 存下来的文件是密文；钥匙不对、文件坏了要报错，**而且不拿空记忆覆盖那个文件**。
+//  2026-12-15：`MemoryKeyStore` 多了 `deleteKey()`（「删除全部日记」用），这里的假钥匙仓跟着补上；删除本身在 `DiaryEraserTests`。
 //
 //  2026-12-16（上架就绪集成复审）：压记忆是发给模型服务的请求，没同意（或已撤回）时不压。
 //  压记忆的用例先记下同意，并补一句「没同意时攒够了也不压」。
@@ -74,6 +76,7 @@ nonisolated final class MemoryTests: XCTestCase {
         init(_ key: SymmetricKey? = nil) { self.key = key }
         func loadKey() throws -> SymmetricKey? { key }
         func saveKey(_ key: SymmetricKey) throws { self.key = key }
+        func deleteKey() throws { key = nil }
     }
 
     private func tempFile() -> URL {

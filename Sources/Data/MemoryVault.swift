@@ -3,6 +3,9 @@
 //  模块：Data（Foundation + CryptoKit + Security）
 //
 //  文件职责：把他记得的东西（`DiaryMemory`）加密存在手机上，跨启动保留（计划 K3，AGENTS「日记默认端侧加密」）。
+//  2026-12-15（计划 Q1）起也存冥想盆的对话历史（`ConversationArchive`，另一个文件 `soul-archive.sealed`）：
+//  读写改成泛型的 `loadValue` / `saveValue`，两个文件共用这一份加密代码和同一把钥匙，不复制第二套。
+//  同时加了 `deleteKey()`：「删除全部日记」（Q4）要把钥匙也从钥匙串里删掉，见 `DiaryEraser`。
 //
 //  怎么加密：AES-GCM（CryptoKit），256 位钥匙放在钥匙串里（只在这台设备、首次解锁后可读，不随备份迁走）。
 //  文件写在 App 的 Application Support 目录，再加上系统的文件保护（锁屏时读不了）。
@@ -25,6 +28,8 @@ nonisolated protocol MemoryKeyStore: Sendable {
     /// 取钥匙；还没有时返回 nil。
     func loadKey() throws -> SymmetricKey?
     func saveKey(_ key: SymmetricKey) throws
+    /// 删掉钥匙。本来就没有也算删掉了（「删除全部日记」要的是结果：钥匙串里不再有它）。
+    func deleteKey() throws
 }
 
 nonisolated enum MemoryVaultError: Error, Equatable, Sendable {
@@ -60,28 +65,43 @@ nonisolated struct MemoryVault: Sendable {
     let keys: MemoryKeyStore
 
     /// 生产用：Application Support 下的文件 + 钥匙串。
-    static func onDevice() throws -> MemoryVault {
-        let folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                                 appropriateFor: nil, create: true)
-        return MemoryVault(fileURL: folder.appendingPathComponent(InteractionSettings.Memory.fileName),
-                           keys: KeychainMemoryKeyStore())
+    /// - Parameter fileName: 记忆是 `InteractionSettings.Memory.fileName`，对话历史是 `archiveFileName`；两者同一把钥匙。
+    static func onDevice(fileName: String = InteractionSettings.Memory.fileName) throws -> MemoryVault {
+        MemoryVault(fileURL: try applicationSupportFolder().appendingPathComponent(fileName),
+                    keys: KeychainMemoryKeyStore())
     }
 
-    /// 读出来。文件不存在返回空记忆；文件在却读不出来就抛错（见文件头）。
+    /// App 的 Application Support 目录（没有就建）。`DiaryEraser` 按同一个目录找要删的文件。
+    static func applicationSupportFolder() throws -> URL {
+        try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                    appropriateFor: nil, create: true)
+    }
+
+    /// 读出他记得的东西。文件不存在返回空记忆；文件在却读不出来就抛错（见文件头）。
     func load() throws -> DiaryMemory {
-        guard FileManager.default.fileExists(atPath: fileURL.path) else { return DiaryMemory() }
+        try loadValue(DiaryMemory.self) ?? DiaryMemory()
+    }
+
+    /// 写进去：没有钥匙就先造一把存进钥匙串。
+    func save(_ memory: DiaryMemory) throws {
+        try saveValue(memory)
+    }
+
+    /// 读出任意一种存进来的东西。文件不存在返回 nil（第一次用，不是错）；文件在却读不出来就抛错。
+    func loadValue<T: Decodable>(_ valueType: T.Type) throws -> T? {
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return nil }
         guard let key = try keys.loadKey() else { throw MemoryVaultError.keyMissing }
         do {
             let sealed = try AES.GCM.SealedBox(combined: Data(contentsOf: fileURL))
             let plain = try AES.GCM.open(sealed, using: key)
-            return try JSONDecoder().decode(DiaryMemory.self, from: plain)
+            return try JSONDecoder().decode(T.self, from: plain)
         } catch {
             throw MemoryVaultError.unreadable(String(describing: type(of: error)))
         }
     }
 
-    /// 写进去：没有钥匙就先造一把存进钥匙串。
-    func save(_ memory: DiaryMemory) throws {
+    /// 加密写入任意一种可编码的东西：没有钥匙就先造一把存进钥匙串。
+    func saveValue<T: Encodable>(_ value: T) throws {
         let key: SymmetricKey
         if let existing = try keys.loadKey() {
             key = existing
@@ -90,7 +110,7 @@ nonisolated struct MemoryVault: Sendable {
             try keys.saveKey(key)
         }
         do {
-            let plain = try JSONEncoder().encode(memory)
+            let plain = try JSONEncoder().encode(value)
             guard let combined = try AES.GCM.seal(plain, using: key).combined else {
                 throw MemoryVaultError.unwritable("加密结果为空")
             }
@@ -104,12 +124,22 @@ nonisolated struct MemoryVault: Sendable {
 }
 
 /// 钥匙串里的那把钥匙。只在这台设备、首次解锁后可读，不随 iCloud 或备份迁到别的设备。
+/// 测试用随机的 `service` 造一把自己的（绝不碰用户真的那把），生产用默认值。
 nonisolated struct KeychainMemoryKeyStore: MemoryKeyStore {
+    let service: String
+    let account: String
+
+    init(service: String = InteractionSettings.Memory.keychainService,
+         account: String = InteractionSettings.Memory.keychainAccount) {
+        self.service = service
+        self.account = account
+    }
+
     private var query: [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: InteractionSettings.Memory.keychainService,
-            kSecAttrAccount as String: InteractionSettings.Memory.keychainAccount,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
         ]
     }
 
@@ -130,5 +160,10 @@ nonisolated struct KeychainMemoryKeyStore: MemoryKeyStore {
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         let status = SecItemAdd(item as CFDictionary, nil)
         guard status == errSecSuccess else { throw MemoryVaultError.keychain(status) }
+    }
+
+    func deleteKey() throws {
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw MemoryVaultError.keychain(status) }
     }
 }

@@ -43,6 +43,10 @@
 //  等同 `respond(to:)`——它们发出唯一那个请求之前，调用方已经看过同意了。
 //
 
+//  ── 回答里多了「主题」（2026-12-15，计划 Q1）──
+//  `OracleReply.topic` 只用来给冥想盆的对话历史分组。历史本身从不放进 `OracleRequest`：
+//  请求里只有最近几轮记忆（`history`），冥想盆存的全文不外发。
+//
 import Foundation
 
 /// 交给魂的东西：文字，加上这一轮笔迹的图（可选）。不含笔画数据，理由见文件头。
@@ -191,6 +195,8 @@ nonisolated struct OracleReply: Equatable, Sendable {
     var revealedIdentity: Bool = false
     /// 你这一句在问他是谁（「问你是谁：是」，2026-11-19）。他没报名字时记进记忆，下次再问他才报。
     var askedIdentity: Bool = false
+    /// 这一轮的大概主题（「主题：…」那一行，计划 Q1）。只用来给冥想盆分组；nil = 没给或不在清单里。
+    var topic: String? = nil
 }
 
 /// 魂接不上的原因。**每一种都必须能对用户说清楚**，所以每种都带一句人话。

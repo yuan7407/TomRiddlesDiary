@@ -8,6 +8,7 @@
 //  - 请求的文字部分不许替模型描述画（本地不知道画了什么，写了就是编的，也让「模型从图里认出画」无从验证）。
 //  - 记忆写错了用户看不见：「看不清」被记成你说的话以后，每一轮都会发给模型。所以模型层走一遍完整链路。
 //  - 17 笔的云雨图本地判成 `.writing` 是有意的（汉字也常十几笔），这里把这个判断钉住，免得以后有人「修」它。
+//  2026-12-15（D 冥想盆）：App 的 system prompt 多了主题段，「和人设那段相等」改成「以人设那段开头」。
 //
 import Foundation
 import PencilKit
@@ -54,7 +55,8 @@ nonisolated final class DoodleReadingTests: XCTestCase {
     func testPromptsExplainDrawings() throws {
         let persona = try SoulPersonaLoader.decode(Data(#"{"id":"p","displayName":"魂","systemPrompt":"s","style":{"tone":"t","strokeFeel":"f","palette":"p"}}"#.utf8))
         let prompt = OracleAssembly.systemPrompt(for: persona)
-        XCTAssertEqual(prompt, SoulSystemPrompt.compose(persona))
+        // 2026-12-15（Q1）起 App 的 prompt 在人设之后追加标签段（主题），人设那一段原样在最前面。
+        XCTAssertTrue(prompt.hasPrefix(SoulSystemPrompt.compose(persona)))
         XCTAssertTrue(prompt.contains("画："), "prompt 没教模型怎么写画")
         XCTAssertTrue(prompt.contains("（画了："), "prompt 没说明记忆里画的那一轮长什么样")
         XCTAssertTrue(prompt.contains("看不清"))

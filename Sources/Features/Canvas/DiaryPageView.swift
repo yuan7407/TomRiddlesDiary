@@ -56,6 +56,11 @@
 //  你写字的沙沙声来自画布的 `onPenMotion`，他写字的沙沙声和触感在同一处开停。改动都贴着原有的触感和封面那几行，
 //  因为冥想盆分支会大改这个 body，贴着原处合并时最好认。
 //
+//  冥想盆（计划 Q 组，2026-12-15，决策 96、98）：纸上唯一的按钮在左下角的页边距里（决策 20 的用户例外）。
+//  点它，纸连同上面的字朝盆缩进去（`PensieveSuction`），翻看界面（`PensieveView`）盖住整张纸、接住全部手势；
+//  再点同一个位置的盆就关回。按钮层在半合翻看层之上、封面之下：纸露出来的任何姿态都能点，封面盖着时点不到。
+//  「删除全部日记」在冥想盆最底下（两步确认），真正删的顺序在 `eraseEverything`。
+//
 
 import PencilKit
 import SwiftUI
@@ -64,8 +69,19 @@ struct DiaryPageView: View {
     // 魂写字用带节奏、带笔法、按意思换行的那一套装配（`ReplyComposer.forSoul()`）。
     // 在这里换而不是改 `DiaryPageModel` 的默认值：模型的测试守的是状态机，不该跟着手感一起变期望值。
     @State private var model = DiaryPageModel(
-        composer: .forSoul(), memory: .onDevice(), reminder: WritingReminder(center: SystemReminderCenter())
+        composer: .forSoul(), memory: .onDevice(), reminder: WritingReminder(center: SystemReminderCenter()),
+        archive: .onDevice()
     )
+    /// 换过几次模型（「删除全部日记」后整个换掉）。开场白按它重新开口。
+    @State private var modelGeneration = 0
+    /// 冥想盆开着还是关着（计划 Q2），和吸入动画此刻的进度。
+    @State private var curtain = PensieveCurtain()
+    @State private var suction: Double = 0
+    /// 语言选择（计划 Q5）：下次启动生效；这一次改过就在冥想盆里印一句。
+    @State private var language = AppLanguage.load(from: .standard)
+    @State private var languageChanged = false
+    /// 「删除全部日记」有没删掉的项：如实印在纸上。
+    @State private var eraseProblem: String?
     /// 合页姿态（`BookHinge` 报上来）。nil = 还没报，启动的头一瞬。
     @State private var posture: BookPosture?
     /// 系统报告的折缝。只有半开时才有（2026-11-17 实测），摊平时靠 `SpreadGeometry.resolve` 推断。
@@ -101,135 +117,180 @@ struct DiaryPageView: View {
                 let showsCover = cover.showsCover(posture: posture, isPortrait: geometry.size.height > geometry.size.width)
                 // 他什么时候先开口：规则见 `openingReady(...)`。
                 let openingReady = Self.openingReady(showsCover: showsCover, posture: posture, facingColumns: model.facingColumns)
+                let pensieveButton = PensieveLook.buttonFrame(width: geometry.size.width, height: geometry.size.height,
+                                                              safeLeading: screen.safeAreaInsets.leading,
+                                                              safeBottom: screen.safeAreaInsets.bottom)
                 ZStack(alignment: .topLeading) {
-                    // 纸（纸纹 + 书脊阴影）在最底下；画布是透明的，只承接笔迹（计划 P1）。
-                    PaperBackground(spread: spread)
-                    // 页眉日期与页码：印刷体，是系统说的话（计划 P2）。第几张对开先按「第几页」算，
-                    // P4 改成一轮一张对开后跟着换。
-                    PageFurniture(spread: spread, leafNumber: model.leafNumber, dateLine: PageFurniture.dateLine(for: Date()), safe: screen.safeAreaInsets)
+                    ZStack(alignment: .topLeading) {
+                        // 纸（纸纹 + 书脊阴影）在最底下；画布是透明的，只承接笔迹（计划 P1）。
+                        PaperBackground(spread: spread)
+                        // 页眉日期与页码：印刷体，是系统说的话（计划 P2）。第几张对开先按「第几页」算，
+                        // P4 改成一轮一张对开后跟着换。
+                        PageFurniture(spread: spread, leafNumber: model.leafNumber, dateLine: PageFurniture.dateLine(for: Date()), safe: screen.safeAreaInsets)
 
-                    HandwritingCanvas(
-                        drawing: model.book.current.drawing,
-                        drawingRevision: model.drawingRevision,
-                        onStrokeBegan: { model.strokeBegan() },
-                        onStrokeFinished: { model.strokeFinished($0) },
-                        onPencilHoverChanged: { model.hoverChanged($0) },
-                        onPenMotion: { sound.penMoved($0) }
-                    )
-
-                    // 你这一轮被纸喝下去，喝完留一层压痕（计划 P4）。
-                    if let drinking = model.drinking {
-                        DrinkingInkView(ink: drinking)
-                    }
-
-                    // 合上时他的墨还没干，在对页印下的镜像（计划 P7）。
-                    if !model.setOff.isEmpty {
-                        InkImpression(polylines: model.setOff, opacity: BookFeel.Impression.setOffOpacity,
-                                      blur: BookFeel.Impression.setOffBlur)
-                    }
-
-                    // 他上一段话沉下去（计划 P4）。
-                    ForEach(model.sinking) { item in
-                        SinkingReplyView(item: item)
-                    }
-
-                    // 魂已经写下、定格留在页上的那些。纸上的东西不该自己消失——
-                    // 2026-09-01 之前只画「正在写的那一段」，于是第二段一开始写、
-                    // 第一段就从纸上消失了。
-                    ForEach(Array(model.settledReplies.enumerated()), id: \.offset) { _, settled in
-                        HandwritingReplayView(sequence: settled.sequence, playback: settled.playback)
-                            .allowsHitTesting(false)
-                    }
-
-                    if let reply = model.reply {
-                        HandwritingReplayView(sequence: reply.sequence, playback: reply.playback)
-                            .allowsHitTesting(false)
-                    }
-
-                    // 开场那句提示：印刷体，是系统说的话（计划 P6）。你落笔后模型会清掉它。
-                    // 他报过名字（记在记忆里）就叫他的名字，没报过就叫「？」（2026-11-19 用户）。
-                    // 还没同意时印的是「画一个勾，表示同意。」和可点的隐私政策网址（上架就绪）。
-                    if let point = model.openingHintPoint {
-                        openingHint(at: point)
-                            .opacity(openingHintShown ? 1 : 0)
-                            .task {
-                                try? await Task.sleep(for: .seconds(SoulHand.Opening.hintDelay - SoulHand.Opening.delay))
-                                withAnimation(.easeIn(duration: SoulHand.Opening.hintFade)) { openingHintShown = true }
-                            }
-                    }
-
-                    // 他读到的是什么：印在他那页的页脚（R3/P9）。读错了你一眼就知道是没看清，不是他答非所问。
-                    if let heard = model.heard, let reply = model.reply,
-                       let box = PageRegion.covering(reply.sequence.polylines) {
-                        HeardLine(heard: heard, replyBox: box, spread: spread, safeBottom: screen.safeAreaInsets.bottom)
-                    }
-
-                    #if DEBUG
-                    // R0 识别诊断 + 记忆（K）：这一轮交了几笔、手机认出什么、他读到什么；他记得什么。只在 DEBUG。
-                    // 放在页顶日期下面：页脚是「他读到的是」那一行，放在下面会叠在一起（2026-11-18 真机截图）。
-                    if let line = model.diagnosis?.line {
-                        Text(line + "\n" + model.memory.debugLine)
-                            .font(.system(size: 10, design: .monospaced))
-                            .foregroundStyle(.red.opacity(0.7))
-                            .padding(noticeInsets(insets, spread: spread, size: geometry.size, belowDateWithSafeTop: screen.safeAreaInsets.top))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            .allowsHitTesting(false)
-                    }
-                    #endif
-
-                    if let problem = model.memory.problem {
-                        // 记忆出了问题：如实印出来（K3），印在页顶日期下面。
-                        pageNotice(problem.sentence, insets: noticeInsets(insets, spread: spread, size: geometry.size, belowDateWithSafeTop: screen.safeAreaInsets.top), alignment: .top)
-                    }
-
-                    if case .soulSilent(let failure) = model.phase {
-                        pageNotice(soulSilentNotice(failure), insets: noticeInsets(insets, spread: spread, size: geometry.size), alignment: .bottom)
-                    }
-
-                    #if DEBUG
-                    // 大方地说清楚：这段回应是写死的，不是模型说的。
-                    //
-                    // 为什么必须写在纸上而不是只写在代码注释里（2026-09-01 实测暴露）：
-                    // 用户写了「Who are you?」，纸上长出一段关于阳台纸箱的话，
-                    // 反馈是「回应完全不相关，像从文档里随机抓出来的」——那正是 Mock 的
-                    // 设计行为，但**写死的回应和真回应在纸上长得一模一样**，
-                    // 拿着 App 测的人分不清「模型很傻」和「这根本不是模型」。
-                    //
-                    // 只在 DEBUG。Release 里没有 provider，走的是上面那条诚实提示。
-                    if model.soulSaysCannedThings, !model.settledReplies.isEmpty || model.reply != nil {
-                        pageNotice(
-                            "⚠️ DEBUG：上面那段字是写死的假回应，它不读你写的内容。真正的魂还没接上（计划 E6d，要 API key）。",
-                            insets: noticeInsets(insets, spread: spread, size: geometry.size),
-                            alignment: .bottom
+                        HandwritingCanvas(
+                            drawing: model.book.current.drawing,
+                            drawingRevision: model.drawingRevision,
+                            onStrokeBegan: { model.strokeBegan() },
+                            onStrokeFinished: { model.strokeFinished($0) },
+                            onPencilHoverChanged: { model.hoverChanged($0) },
+                            onPenMotion: { sound.penMoved($0) }
                         )
-                    }
-                    #endif
 
-                    // 半合着是翻看（计划 P7）：这一层盖住当前对开、接住左右划——半合着不写字。
-                    // 往右划翻回更早的一张（像真书往回翻），往左划翻回来；翻过最新的旧页就回到当前这张。
-                    if posture == .ajar {
-                        let look = BookFeel.Impression.self
-                        let spine = spread.fold.map { ($0.left + $0.width / 2) / max(1, geometry.size.width) } ?? 0.5
-                        ZStack {
-                            if let index = model.browsing, model.leaves.indices.contains(index) {
-                                OldLeafView(leaf: model.leaves[index], spread: spread,
-                                            dateLine: PageFurniture.dateLine(for: Date()), safe: screen.safeAreaInsets)
-                                    .id(index)
-                                    .transition(.pageTurn(spineAnchor: spine, fromLeft: turningBack))
-                            }
+                        // 你这一轮被纸喝下去，喝完留一层压痕（计划 P4）。
+                        if let drinking = model.drinking {
+                            DrinkingInkView(ink: drinking)
                         }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(Rectangle())
-                        .gesture(DragGesture(minimumDistance: look.swipeDistance / 2).onEnded { value in
-                            if value.translation.width > look.swipeDistance {
-                                turningBack = true
-                                withAnimation(.easeInOut(duration: look.turnDuration)) { model.browseBack() }
-                            } else if value.translation.width < -look.swipeDistance {
-                                turningBack = false
-                                withAnimation(.easeInOut(duration: look.turnDuration)) { model.browseForward() }
+
+                        // 合上时他的墨还没干，在对页印下的镜像（计划 P7）。
+                        if !model.setOff.isEmpty {
+                            InkImpression(polylines: model.setOff, opacity: BookFeel.Impression.setOffOpacity,
+                                          blur: BookFeel.Impression.setOffBlur)
+                        }
+
+                        // 他上一段话沉下去（计划 P4）。
+                        ForEach(model.sinking) { item in
+                            SinkingReplyView(item: item)
+                        }
+
+                        // 魂已经写下、定格留在页上的那些。纸上的东西不该自己消失——
+                        // 2026-09-01 之前只画「正在写的那一段」，于是第二段一开始写、
+                        // 第一段就从纸上消失了。
+                        ForEach(Array(model.settledReplies.enumerated()), id: \.offset) { _, settled in
+                            HandwritingReplayView(sequence: settled.sequence, playback: settled.playback)
+                                .allowsHitTesting(false)
+                        }
+
+                        if let reply = model.reply {
+                            HandwritingReplayView(sequence: reply.sequence, playback: reply.playback)
+                                .allowsHitTesting(false)
+                        }
+
+                        // 开场那句提示：印刷体，是系统说的话（计划 P6）。你落笔后模型会清掉它。
+                        // 他报过名字（记在记忆里）就叫他的名字，没报过就叫「？」（2026-11-19 用户）。
+                        // 还没同意时印的是「画一个勾，表示同意。」和可点的隐私政策网址（上架就绪）。
+                        if let point = model.openingHintPoint {
+                            openingHint(at: point)
+                                .opacity(openingHintShown ? 1 : 0)
+                                .task {
+                                    try? await Task.sleep(for: .seconds(SoulHand.Opening.hintDelay - SoulHand.Opening.delay))
+                                    withAnimation(.easeIn(duration: SoulHand.Opening.hintFade)) { openingHintShown = true }
+                                }
+                        }
+
+                        // 他读到的是什么：印在他那页的页脚（R3/P9）。读错了你一眼就知道是没看清，不是他答非所问。
+                        if let heard = model.heard, let reply = model.reply,
+                           let box = PageRegion.covering(reply.sequence.polylines) {
+                            HeardLine(heard: heard, replyBox: box, spread: spread, safeBottom: screen.safeAreaInsets.bottom)
+                        }
+
+                        #if DEBUG
+                        // R0 识别诊断 + 记忆（K）：这一轮交了几笔、手机认出什么、他读到什么；他记得什么。只在 DEBUG。
+                        // 放在页顶日期下面：页脚是「他读到的是」那一行，放在下面会叠在一起（2026-11-18 真机截图）。
+                        if let line = model.diagnosis?.line {
+                            Text(line + "\n" + model.memory.debugLine)
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(.red.opacity(0.7))
+                                .padding(noticeInsets(insets, spread: spread, size: geometry.size, belowDateWithSafeTop: screen.safeAreaInsets.top))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                                .allowsHitTesting(false)
+                        }
+                        #endif
+
+                        if let eraseProblem {
+                            pageNotice(eraseProblem, insets: noticeInsets(insets, spread: spread, size: geometry.size, belowDateWithSafeTop: screen.safeAreaInsets.top), alignment: .top)
+                        }
+
+                        if let problem = model.memory.problem {
+                            // 记忆出了问题：如实印出来（K3），印在页顶日期下面。
+                            pageNotice(problem.sentence, insets: noticeInsets(insets, spread: spread, size: geometry.size, belowDateWithSafeTop: screen.safeAreaInsets.top), alignment: .top)
+                        }
+
+                        if case .soulSilent(let failure) = model.phase {
+                            pageNotice(soulSilentNotice(failure), insets: noticeInsets(insets, spread: spread, size: geometry.size), alignment: .bottom)
+                        }
+
+                        #if DEBUG
+                        // 大方地说清楚：这段回应是写死的，不是模型说的。
+                        //
+                        // 为什么必须写在纸上而不是只写在代码注释里（2026-09-01 实测暴露）：
+                        // 用户写了「Who are you?」，纸上长出一段关于阳台纸箱的话，
+                        // 反馈是「回应完全不相关，像从文档里随机抓出来的」——那正是 Mock 的
+                        // 设计行为，但**写死的回应和真回应在纸上长得一模一样**，
+                        // 拿着 App 测的人分不清「模型很傻」和「这根本不是模型」。
+                        //
+                        // 只在 DEBUG。Release 里没有 provider，走的是上面那条诚实提示。
+                        if model.soulSaysCannedThings, !model.settledReplies.isEmpty || model.reply != nil {
+                            pageNotice(
+                                "⚠️ DEBUG：上面那段字是写死的假回应，它不读你写的内容。真正的魂还没接上（计划 E6d，要 API key）。",
+                                insets: noticeInsets(insets, spread: spread, size: geometry.size),
+                                alignment: .bottom
+                            )
+                        }
+                        #endif
+
+                        // 半合着是翻看（计划 P7）：这一层盖住当前对开、接住左右划——半合着不写字。
+                        // 往右划翻回更早的一张（像真书往回翻），往左划翻回来；翻过最新的旧页就回到当前这张。
+                        if posture == .ajar {
+                            let look = BookFeel.Impression.self
+                            let spine = spread.fold.map { ($0.left + $0.width / 2) / max(1, geometry.size.width) } ?? 0.5
+                            ZStack {
+                                if let index = model.browsing, model.leaves.indices.contains(index) {
+                                    OldLeafView(leaf: model.leaves[index], spread: spread,
+                                                dateLine: PageFurniture.dateLine(for: Date()), safe: screen.safeAreaInsets)
+                                        .id(index)
+                                        .transition(.pageTurn(spineAnchor: spine, fromLeft: turningBack))
+                                }
                             }
-                        })
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .contentShape(Rectangle())
+                            .gesture(DragGesture(minimumDistance: look.swipeDistance / 2).onEnded { value in
+                                if value.translation.width > look.swipeDistance {
+                                    turningBack = true
+                                    withAnimation(.easeInOut(duration: look.turnDuration)) { model.browseBack() }
+                                } else if value.translation.width < -look.swipeDistance {
+                                    turningBack = false
+                                    withAnimation(.easeInOut(duration: look.turnDuration)) { model.browseForward() }
+                                }
+                            })
+                        }
                     }
+                    // 冥想盆的吸入：整张纸（连同上面的字）朝盆口缩进去、转、糊，银雾散满（计划 Q2）。
+                    .modifier(PensieveSuction(progress: suction, anchor: UnitPoint(
+                        x: (pensieveButton.left + pensieveButton.width / 2) / max(1, geometry.size.width),
+                        y: (pensieveButton.top + pensieveButton.height / 2) / max(1, geometry.size.height))))
+
+                    // 吸进去、吐出来的那一会儿纸不接手势：免得吸到一半落一笔墨。
+                    if !curtain.paperIsReachable {
+                        Color.clear.contentShape(Rectangle())
+                    }
+
+                    // 冥想盆的翻看界面（计划 Q3）：盖住整张纸、接住全部手势，所以翻页那一划不会落墨。
+                    if curtain.showsPages {
+                        PensieveView(
+                            spread: spread,
+                            columns: pensieveColumns(spread: spread, insets: insets, size: geometry.size, safe: screen.safeAreaInsets),
+                            name: model.memory.remembered.name,
+                            summary: model.memory.remembered.summary,
+                            archive: model.archive.archive,
+                            problems: [model.memory.problem?.sentence, model.archive.problemSentence].compactMap { $0 },
+                            language: Binding(get: { language }, set: { chosen in
+                                guard chosen != language else { return }
+                                language = chosen
+                                AppLanguage.save(chosen, to: .standard)
+                                languageChanged = true
+                            }),
+                            languageChanged: languageChanged,
+                            onErase: {
+                                eraseEverything(spread: spread, size: geometry.size, insets: insets, safe: screen.safeAreaInsets)
+                            }
+                        )
+                        .transition(.opacity)
+                    }
+
+                    // 左下角的盆（决策 96）：开着、关着都在同一个位置。
+                    PensieveButton(side: pensieveButton.width) { togglePensieve() }
+                        .offset(x: pensieveButton.left, y: pensieveButton.top)
 
                     // 外屏的封面盖在最上面（计划 S 组）：盖着时纸上什么都碰不到、写不了字。
                     if showsCover {
@@ -279,7 +340,7 @@ struct DiaryPageView: View {
                 // 翻开本子他先开口（计划 P6、S6）：纸露出来才开，一次启动一次。
                 // 知道你的称呼就说「你回来了，<称呼>」，不知道就问（称呼存在记忆里，K2）。
                 // 还没同意时他先写同意书，由模型决定（上架就绪）：人设读不出来时同意书照样写，所以这里不因开场白缺失就返回。
-                .task(id: openingReady) {
+                .task(id: openingReady ? modelGeneration : -1) {
                     guard openingReady, !model.openingShown else { return }
                     let hour = Calendar.current.component(.hour, from: Date())
                     let lines = Self.opening.flatMap { $0.lines(hour: hour, name: model.memory.remembered.name) }
@@ -309,6 +370,18 @@ struct DiaryPageView: View {
                 sound.stopReplyScratch()
             }
         }
+        #if DEBUG
+        // 只为在模拟器上不手点也能截图（计划 Q2 验证）：启动参数 -PensieveDemo 时先翻开封面，
+        // 2 秒后点一次盆、再过 4 秒再点一次。Release 里没有这段。
+        .task {
+            guard ProcessInfo.processInfo.arguments.contains("-PensieveDemo") else { return }
+            cover.opened()
+            try? await Task.sleep(for: .seconds(2))
+            togglePensieve()
+            try? await Task.sleep(for: .seconds(4))
+            togglePensieve()
+        }
+        #endif
         // 切到后台、锁屏：回来时是封面（用户 2026-11-18 定）。
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { cover.leftTheApp() }
@@ -378,17 +451,72 @@ struct DiaryPageView: View {
     /// 2026-11-18 真机外屏，他的开场白「你来了。」写在了日期上面。你自己写字不受这个限制（画布是整张纸）。
     private func reportPageArea(_ size: CGSize, insets: EdgeInsets, safeTop: Double) {
         guard size.width > 0, size.height > 0 else { return }
+        model.pageAreaChanged(writableArea(size, insets: insets, safeTop: safeTop))
+    }
+
+    /// 可书写区域的算法（`reportPageArea` 与冥想盆外屏那一栏共用一处）。
+    private func writableArea(_ size: CGSize, insets: EdgeInsets, safeTop: Double) -> PageRegion {
         let glyph = HandwritingFeel.referenceGlyphHeightInPoints
         let p = PaperLook.Printed.self
         let top = max(insets.top, safeTop + (p.dateBaselineFromTop + p.noticeGapBelowDate) * PaperLook.pointsPerPrototypeUnit)
-        model.pageAreaChanged(PageRegion(
+        return PageRegion(
             left: insets.leading,
             top: top,
             // 夹一个字高的下界：比一个字还窄的可书写区域没有意义，
             // 而 PageRegion 不接受负宽高。
             width: max(glyph, size.width - insets.leading - insets.trailing),
             height: max(glyph, size.height - top - insets.bottom)
-        ))
+        )
+    }
+
+    /// 点了一下盆：开着就关、关着就开（正在过渡时不理，规则在 `PensieveCurtain`）。
+    private func togglePensieve() {
+        guard curtain.toggle() else { return }
+        let duration = curtain.suctionTarget > 0 ? PensieveLook.openDuration : PensieveLook.closeDuration
+        withAnimation(.easeInOut(duration: duration)) {
+            suction = curtain.suctionTarget
+        } completion: {
+            withAnimation(.easeInOut(duration: PensieveLook.closeDuration / 2)) { curtain.transitionFinished() }
+        }
+    }
+
+    /// 冥想盆一屏里的几栏：对开时用他那两栏（`ReplyComposer.facingColumns`），外屏用他能写字的那一整页（同 `reportPageArea`）。
+    private func pensieveColumns(spread: SpreadGeometry, insets: EdgeInsets, size: CGSize, safe: EdgeInsets) -> [PageRegion] {
+        if let columns = ReplyComposer.facingColumns(spread: spread, safeTop: safe.top, safeBottom: safe.bottom, safeTrailing: safe.trailing) {
+            return [columns.leading, columns.trailing]
+        }
+        return [writableArea(size, insets: insets, safeTop: safe.top)]
+    }
+
+    /// 删除全部日记（计划 Q4）。顺序要紧：
+    /// ① 旧的那页先停下（`retire`：倒计时、识别、记忆与历史都不再写盘），不然删完以后还在路上的那一轮会把旧东西写回去；
+    /// ② 逐项删（`DiaryEraser`）；③ 换一个全新的模型——日记页只在内存里，随旧模型一起丢掉；
+    /// ④ 封面、开场提示、冥想盆都回到第一次打开的样子，他重新开场、重新问你叫什么。
+    /// 有没删掉的就在纸上如实印出来，不说「删干净了」。
+    private func eraseEverything(spread: SpreadGeometry, size: CGSize, insets: EdgeInsets, safe: EdgeInsets) {
+        model.retire()
+        let failed: [String]
+        do {
+            failed = try DiaryEraser.onDevice().erase().failures.map(\.label)
+        } catch {
+            failed = [String(describing: type(of: error))]
+        }
+        let fresh = DiaryPageModel(composer: .forSoul(), memory: .onDevice(),
+                                   reminder: WritingReminder(center: SystemReminderCenter()), archive: .onDevice())
+        // 新模型不认识这块屏幕：把旧模型从界面收到过的几样当场再报一遍（它们的 onChange 不会因为换了模型再触发）。
+        if let posture { fresh.postureChanged(posture) }
+        fresh.foldChanged(spread.fold)
+        fresh.facingColumnsChanged(ReplyComposer.facingColumns(spread: spread, safeTop: safe.top, safeBottom: safe.bottom, safeTrailing: safe.trailing))
+        model = fresh
+        reportPageArea(size, insets: insets, safeTop: safe.top)
+        cover = CoverState()
+        openingHintShown = false
+        curtain = PensieveCurtain()
+        suction = 0
+        language = .system
+        languageChanged = false
+        eraseProblem = failed.isEmpty ? nil : PensieveLook.eraseFailed(failed.joined(separator: "、"))
+        modelGeneration += 1
     }
 
     /// 开场那句印刷体提示（计划 P6）。
