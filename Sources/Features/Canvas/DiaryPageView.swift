@@ -42,6 +42,9 @@
 //  同意书照样写）；还没同意时开场提示换成「画一个勾，表示同意。」，下面放可点的隐私政策网址（`Link`），
 //  这是纸上唯一接受点按的提示。
 //
+//  2026-12-15 一天没写就提醒（上架就绪）：模型构造时传入接系统通知中心的 `WritingReminder`；
+//  什么时候申请、什么时候排由模型和 `WritingReminder` 决定，界面只负责把真的那一个交进去。
+//
 
 import PencilKit
 import SwiftUI
@@ -49,7 +52,9 @@ import SwiftUI
 struct DiaryPageView: View {
     // 魂写字用带节奏、带笔法、按意思换行的那一套装配（`ReplyComposer.forSoul()`）。
     // 在这里换而不是改 `DiaryPageModel` 的默认值：模型的测试守的是状态机，不该跟着手感一起变期望值。
-    @State private var model = DiaryPageModel(composer: .forSoul(), memory: .onDevice())
+    @State private var model = DiaryPageModel(
+        composer: .forSoul(), memory: .onDevice(), reminder: WritingReminder(center: SystemReminderCenter())
+    )
     /// 合页姿态（`BookHinge` 报上来）。nil = 还没报，启动的头一瞬。
     @State private var posture: BookPosture?
     /// 系统报告的折缝。只有半开时才有（2026-11-17 实测），摊平时靠 `SpreadGeometry.resolve` 推断。
