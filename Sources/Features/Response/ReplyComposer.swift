@@ -38,6 +38,16 @@
 //  P6 开场时他替你在右页划一道线，那几笔曾经从这里跟在字后面交进来（当作一个破折号对账）。
 //  用户要求取消那道线，这条路就没有调用方了，整段删掉，不留一个没人用的参数。
 //
+//  ── 2026-12-15：回应边上的小画（计划 V3，决策 99）──
+//  两条按栏写字的路径（`composeAcrossSpine`、`composeOnSinglePage`）多一个 `vignette:`。字块定下来以后，
+//  用 `VignettePlacement` 在字块旁边找一个不压字的小方框，把小画缩放进去，作为这段回应的**最后一个「字」**交给 `finish`：
+//  · 它记作 `vignetteGlyph`（破折号）：不是汉字，笔法不给它楷书的粗细；节奏按「一个字、N 笔」对账（`ReplyCadence` 严格核对，
+//    对不上就断言），排在最后一个字之后，句末标点的停顿自然落在小画前面。代价：小画没有自己的快慢，
+//    且整段的「最后一句放慢」落在小画上而不是最后一句字上（节奏把小画当成最后一句）。
+//  · 它和字是同一个笔画序列：被落笔打断、沉进旧页、进占用图、画一遍就停，全部自动和字一致，不另起一层重播。
+//  · 不复用开场那道线的 `then:` / `extraStrokesGlyph`：它们已随那道线删掉（见上一段），这里用自己的参数与常量。
+//  找不到地方就不画（DEBUG 打一行），回应照写——这不是失败。旧排法 `compose(_:glyphSize:…)` 与翻页路径不带小画。
+//
 
 import Foundation
 
@@ -55,6 +65,9 @@ nonisolated struct ComposedReply: Equatable, Sendable {
     /// 非空**必须让人知道**：页面上凭空少字而无人知晓，是最难查的一类问题。
     /// 这一层不替调用方决定怎么说，只如实带出来。
     let uncoveredCharacters: [Character]
+
+    /// 回应边上的小画画在哪（V3）。nil = 这一段没有小画（没要、或者旁边放不下）。
+    var vignetteRegion: PageRegion? = nil
 }
 
 nonisolated struct ReplyComposer: Sendable {
@@ -165,14 +178,15 @@ nonisolated struct ReplyComposer: Sendable {
         facing writing: PageRegion,
         columns: FacingColumns,
         on inkMap: PageInkMap,
-        seed: UInt64
+        seed: UInt64,
+        vignette: UnitDrawing? = nil
     ) throws -> ComposedReply {
         var random = SeededRandomNumberGenerator(seed: seed &+ 7)
         let jitter = (Double.random(in: 0 ..< 1, using: &random) - 0.5) * SoulHand.alignJitter * PaperLook.pointsPerPrototypeUnit
         // 和你那句齐平：第一行顶边 = 你那句的顶边 − 0.12 字高 ± 7。
         return try compose(
             text, inColumn: columns.column(facing: writing), slot: .acrossSpine, on: inkMap, seed: seed,
-            wantedTops: { size in [writing.top - size * SoulHand.alignRaise + jitter] }
+            vignette: vignette, wantedTops: { size in [writing.top - size * SoulHand.alignRaise + jitter] }
         )
     }
 
@@ -187,23 +201,28 @@ nonisolated struct ReplyComposer: Sendable {
         below writing: PageRegion?,
         page: PageRegion,
         on inkMap: PageInkMap,
-        seed: UInt64
+        seed: UInt64,
+        vignette: UnitDrawing? = nil
     ) throws -> ComposedReply {
-        try compose(text, inColumn: page, slot: .singlePage, on: inkMap, seed: seed, wantedTops: { size in
-            let gap = size * (SoulHand.lineSpacingRatio - 1)   // 一道行距的空：和行与行之间同一个空
-            return (writing.map { [$0.bottom + gap] } ?? []) + [page.top]
-        })
+        try compose(text, inColumn: page, slot: .singlePage, on: inkMap, seed: seed, vignette: vignette,
+                    wantedTops: { size in
+                        let gap = size * (SoulHand.lineSpacingRatio - 1)   // 一道行距的空：和行与行之间同一个空
+                        return (writing.map { [$0.bottom + gap] } ?? []) + [page.top]
+                    })
     }
 
     /// 在一栏里写一段话（原型 composeHis 的核心）：字号按话的长短定，五档里挑断行最顺的；
     /// 照原型的「手」排；按 `wantedTops` 给的顶边依次试，第一个不压字的就用它。
-    /// - Parameter wantedTops: 给定字号，返回想放的顶边（依次尝试）。每个都会夹进这一栏的上下限。
+    /// - Parameters:
+    ///   - vignette: 写完以后在字块旁边画的小画（V3）。旁边放不下就不画，回应照写。
+    ///   - wantedTops: 给定字号，返回想放的顶边（依次尝试）。每个都会夹进这一栏的上下限。
     private func compose(
         _ text: String,
         inColumn column: PageRegion,
         slot: ReplyPlacement.Slot,
         on inkMap: PageInkMap,
         seed: UInt64,
+        vignette: UnitDrawing? = nil,
         wantedTops: (Double) -> [Double]
     ) throws -> ComposedReply {
         let unit = PaperLook.pointsPerPrototypeUnit
@@ -245,7 +264,9 @@ nonisolated struct ReplyComposer: Sendable {
             guard let region = laidOut.boundingBox else { throw ReplyPlacementFailure.textProducesNoInk(laidOut.uncoveredCharacters) }
             guard inkMap.isFree(region) else { continue }
             let placement = ReplyPlacement(origin: Point2D(x: x, y: y), lineWidth: width, region: region, slot: slot)
-            return finish(text, laidOut: laidOut, placement: placement, glyphSize: size, seed: seed)
+            let drawn = vignette.flatMap { Self.placeVignette($0, beside: region, in: column, glyphSize: size, on: inkMap) }
+            return finish(text, laidOut: laidOut, placement: placement, glyphSize: size, seed: seed,
+                          vignette: drawn?.polylines ?? [], vignetteRegion: drawn?.region)
         }
         throw ReplyPlacementFailure.noRoomOnThisPage
     }
@@ -305,12 +326,37 @@ nonisolated struct ReplyComposer: Sendable {
         )
     }
 
+    /// 小画（V3）在笔法与节奏眼里算作哪个字：也是破折号——不是汉字所以不加楷书粗细，节奏按一个字 N 笔对账、
+    /// 前面有句末停顿。
+    static let vignetteGlyph: Character = "—"
+
+    /// 在字块旁边找方框，把小画缩放进去。放不下返回 nil（DEBUG 打一行）。
+    /// 方框边长与间隙以这段字的字高为尺（`VignetteLook`），所以字写得小、小画也跟着小。
+    private static func placeVignette(
+        _ drawing: UnitDrawing, beside block: PageRegion, in column: PageRegion, glyphSize: Double, on inkMap: PageInkMap
+    ) -> (polylines: [Polyline], region: PageRegion)? {
+        let side = glyphSize * VignetteLook.sizeInGlyphs
+        guard let box = VignettePlacement.box(
+            beside: block, in: column, side: side, gap: glyphSize * VignetteLook.gapInGlyphs, on: inkMap
+        ) else {
+            #if DEBUG
+            print("── 小画（V3）── 字块旁边放不下 \(Int(side)) 点的小画，这一段不画，回应照写")
+            #endif
+            return nil
+        }
+        return (drawing.polylines(in: box, spacing: side * VignetteLook.drawingSpacingRatio), box)
+    }
+
     /// 两条装配路径共用的后半段：手绘化 → 笔法 → 节奏。
     private func finish(
-        _ text: String, laidOut: LaidOutGlyphStrokes, placement: ReplyPlacement, glyphSize: Double, seed: UInt64
+        _ text: String, laidOut: LaidOutGlyphStrokes, placement: ReplyPlacement, glyphSize: Double, seed: UInt64,
+        vignette: [Polyline] = [], vignetteRegion: PageRegion? = nil
     ) -> ComposedReply {
-        let glyphs = laidOut.placedCharacters
-        let strokeCounts = laidOut.strokeCountsPerGlyph
+        // 小画（V3）不属于任何一个字。笔法和节奏都按「一个字、它有几笔」来对账（`ReplyCadence` 会严格核对），
+        // 所以把它当成一个 `vignetteGlyph` 排在最后一个字之后：笔法不给它楷书的粗细，前面有句末停顿。
+        let polylines = laidOut.polylines + vignette
+        let glyphs = laidOut.placedCharacters + (vignette.isEmpty ? [] : [Self.vignetteGlyph])
+        let strokeCounts = laidOut.strokeCountsPerGlyph + (vignette.isEmpty ? [] : [vignette.count])
         // ③ 手绘化。参考尺度传当前字号，因为所有手感量都是「字高的比例」（决策 25）：
         //    字写得小，手抖幅度也该跟着小。
         let sequence = pipeline.process(
@@ -353,7 +399,8 @@ nonisolated struct ReplyComposer: Sendable {
         return ComposedReply(
             sequence: paced,
             placement: placement,
-            uncoveredCharacters: laidOut.uncoveredCharacters
+            uncoveredCharacters: laidOut.uncoveredCharacters,
+            vignetteRegion: vignette.isEmpty ? nil : vignetteRegion
         )
     }
 
