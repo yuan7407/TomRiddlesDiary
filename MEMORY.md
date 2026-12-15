@@ -9,7 +9,7 @@
 - **对开积木都已接上**（2026-11-19）：合页姿态、触感、开场白都在用；`InkRun`/`InkTransfer`/`ReadingSweep`（抽墨、读字湿痕）被 P4 的「纸喝字」取代，已删。`HandwritingSizeEstimate`（E9c）仍刻意不接（实测偏 2–2.5 倍）。
 - **引擎**：`StrokePipeline → StrokeHumanizer → StrokeReplayTimeline`，入口只吃 `[Polyline]`；生产者是 `PencilStrokeReader`（用户手写）与 `GlyphStrokeLayout`（字形笔顺）。渲染层 `Features/Response/HandwritingReplayView`，入参 `ReplayPlayback` 三态，坐标 1:1。
 - **单位契约（D1/D2）**：坐标一律页面点；**只有字高用毫米**（默认 9 mm ≈ 54.3 pt，按 Duo 460 ppi ÷ 3 换算），其余是字高的比例。经验性常量唯一定义处在 `Configuration/`：`PageMetrics`（唯一毫米↔点换算）、`HandwritingFeel`、`PageAppearance`、`InteractionSettings`、`BookFeel`、`InkTone`。引擎没有默认参数。
-- **验证**：424 个 XCTest 在 iPhone Duo（iOS 27.3 模拟器）上通过。工具是 `/Applications/Xcode-beta.app` = **Xcode 27.3 beta**（27.0 已被覆盖），命令行用 `DEVELOPER_DIR` 指定、不改全局 `xcode-select`；测试必须加 `-parallel-testing-enabled NO`；收口跑 `bash scripts/repo_check.sh`。
+- **验证**：491 个 XCTest 在 iPhone Duo（iOS 27.3 模拟器）与 iPhone 17（iOS 26.5）上通过（2026-12-15）。工具是 `/Applications/Xcode-beta.app` = **Xcode 27.3 beta**（27.0 已被覆盖），命令行用 `DEVELOPER_DIR` 指定、不改全局 `xcode-select`；测试必须加 `-parallel-testing-enabled NO`；收口跑 `bash scripts/repo_check.sh`。
 - **目录**：`Sources/` 下 `Configuration / Features(Canvas·Response·Book) / Handwriting / StrokeEngine / Spread / Oracle / Calibration / Resources` + 入口。`Config/Secrets.xcconfig`（gitignored，用户唯一要维护的一行 key）+ `Config/Info.plist`（接线用）。人设 `Sources/Resources/Persona.json`；根目录 `C1-response-quality-set.md` 是评测数据。对开原始包与旧交接稿在仓库外 `../109_TomRiddlesDiary_archive/`。
 
 ## 决策表
