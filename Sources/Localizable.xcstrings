@@ -336,19 +336,36 @@
         }
       }
     },
-    "这段话不是日记写的。如果你现在很难受，可以找真人说话：中国大陆心理援助热线 12356；有危险时拨 120。" : {
-      "comment" : "求助条正文：印刷体，系统说的；号码是给真人打的",
+    "这段话不是日记写的。如果你现在很难受，可以找真人说话：%@ %@；有危险时拨 %@。" : {
+      "comment" : "求助条正文：印刷体，系统说的。三个占位依次是热线名称（不翻译）、热线号码、当地急救号码",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This was not written by the diary. If you are struggling right now, you can talk to a real person: the Mainland China psychological support hotline 12356; in danger, call 120."
+            "value" : "This isn't the diary speaking. If you're struggling right now, you can talk to a real person: %1$@ %2$@. In an emergency, call %3$@."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这段话不是日记写的。如果你现在很难受，可以找真人说话：中国大陆心理援助热线 12356；有危险时拨 120。"
+            "value" : "这段话不是日记写的。如果你现在很难受，可以找真人说话：%1$@ %2$@；有危险时拨 %3$@。"
+          }
+        }
+      }
+    },
+    "这段话不是日记写的。如果你现在很难受，请找你信任的人说说话；有危险时，请拨打当地的急救电话。" : {
+      "comment" : "求助条正文（这个地区没有核对过的号码时）：印刷体，系统说的；不含任何号码",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This isn't the diary speaking. If you're struggling right now, please talk to someone you trust. If you're in danger, call your local emergency number."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这段话不是日记写的。如果你现在很难受，请找你信任的人说说话；有危险时，请拨打当地的急救电话。"
           }
         }
       }

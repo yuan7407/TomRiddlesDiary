@@ -14,7 +14,9 @@
 //  Duo 外屏（466 宽、单页）和内屏（951 宽、对开）上同一根纸纤维应该一样长，
 //  按各自屏幕宽度算的话外屏上的纸纹会缩成一半。数量（纤维、斑点）按面积换算，密度不变。
 //
-//  2026-12-15 文案改为 String Catalog 本地化（上架就绪）：`CareSlip.text`、`CareSlip.dismiss` 跟随系统语言取中 / 英。
+//  2026-12-15 文案改为 String Catalog 本地化（上架就绪）：`CareSlip.dismiss` 跟随系统语言取中 / 英。
+//  同日求助条正文改为按地区（上架就绪）：原 `CareSlip.text` 写死中国大陆 12356 / 120，首发不上大陆区，
+//  对其他地区是错号，已删；正文与号码表见 `CrisisLines`。
 //
 
 import Foundation
@@ -166,10 +168,8 @@ nonisolated enum PaperLook {
         static let background = PaperTint(243, 244, 242)
         static let ink = PaperTint(28, 31, 29)
         static let rule = PaperTint(185, 189, 185)
-        /// 文案照原型。号码是给真人打的，不进他的嘴（决策 67）。
+        /// 正文按地区，见 `CrisisLines`（号码是给真人打的，不进他的嘴，决策 67）。
         /// 跟随系统语言（`Localizable.xcstrings`）；`CareSlipView` 用 `Text(String)` 逐字显示，所以在这里取本地化后的字符串。
-        static let text = String(localized: "这段话不是日记写的。如果你现在很难受，可以找真人说话：中国大陆心理援助热线 12356；有危险时拨 120。",
-                                 comment: "求助条正文：印刷体，系统说的；号码是给真人打的")
         static let dismiss = String(localized: "知道了", comment: "求助条上的关闭按钮")
         static let cornerRadius: Double = 12
         static let padding: Double = 14
