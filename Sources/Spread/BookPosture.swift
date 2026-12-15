@@ -52,6 +52,16 @@ nonisolated enum BookPosture: Equatable, Sendable {
     /// 进入这个姿态的那一刻，要不要把还没交出去的字立刻交出去。只有合上时要。
     var commitsPendingWritingOnEntry: Bool { self == .closed }
 
+    /// 没有合页的设备（普通 iPhone、iPad 兼容模式、iOS 27.1 之前的系统）的姿态。
+    ///
+    /// 为什么是「合上」而不是「摊平」：这类设备只有一块单页屏，和 Duo 合上时的外屏一样——
+    /// 封面盖着、从右往左滑开（用户 2026-11-19：滑动翻开保留给 iPad / 单屏 iPhone）、单页写字。
+    /// 当成「摊平」有两处错：横着拿时 `SpreadGeometry.resolve` 会在屏幕正中推断出一道不存在的折缝；
+    /// 竖着拿时开场要等对开两栏，而单页屏永远算不出两栏，开场与同意书就永远不出现。
+    /// 「合上」的另外两个效果在这里不会误触发：湿墨印痕与「合上即成页」都只在从别的姿态**变成**合上时发生，
+    /// 而没有合页的设备姿态只报一次、之后不变。
+    static let withoutHinge: BookPosture = .closed
+
     /// 按合页角度分类。`previous` 是上一次的姿态，用来做回差；第一次没有就传 nil。
     static func classify(
         angleDegrees: Double,

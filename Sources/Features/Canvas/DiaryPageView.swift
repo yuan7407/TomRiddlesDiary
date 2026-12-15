@@ -46,6 +46,10 @@
 //  2026-12-15 一天没写就提醒（上架就绪）：模型构造时传入接系统通知中心的 `WritingReminder`；
 //  什么时候申请、什么时候排由模型和 `WritingReminder` 决定，界面只负责把真的那一个交进去。
 //
+//  2026-12-16 没有合页的设备也能开场（上架就绪）：「他什么时候先开口」抽成 `openingReady(...)` 以便测试；
+//  规则没改，改的是 `BookHinge` 在没有合页的设备上终于会报姿态（`BookPosture.withoutHinge`），
+//  普通 iPhone / iPad 兼容模式翻开封面后同意书照常出现。
+//
 
 import PencilKit
 import SwiftUI
@@ -87,9 +91,8 @@ struct DiaryPageView: View {
                     assumedFoldWidth: PaperLook.foldWidthPoints
                 )
                 let showsCover = cover.showsCover(posture: posture, isPortrait: geometry.size.height > geometry.size.width)
-                // 他什么时候先开口：纸露出来了才开（外屏要先翻开封面）；摊开的内屏还要等两页的栏位算好，
-                // 否则会在内屏上按单页排开场。
-                let openingReady = !showsCover && posture != nil && (posture == .closed || model.facingColumns != nil)
+                // 他什么时候先开口：规则见 `openingReady(...)`。
+                let openingReady = Self.openingReady(showsCover: showsCover, posture: posture, facingColumns: model.facingColumns)
                 ZStack(alignment: .topLeading) {
                     // 纸（纸纹 + 书脊阴影）在最底下；画布是透明的，只承接笔迹（计划 P1）。
                     PaperBackground(spread: spread)
@@ -295,6 +298,13 @@ struct DiaryPageView: View {
         .accessibilityLabel("日记页")
     }
 
+    /// 他什么时候先开口：纸露出来了（外屏要先翻开封面），姿态已知，并且摊开的内屏上两页的栏位已经算好
+    /// （否则会在内屏上按单页排开场）。单页屏（Duo 外屏、没有合页的设备，姿态都是 `.closed`）不等栏位。
+    /// 姿态还不知道时不开口：Duo 启动的头一瞬不知道自己是内屏还是外屏；没有合页的设备由 `BookHinge`
+    /// 等够 `BookFeel.hingeSilenceSeconds` 后报 `BookPosture.withoutHinge`，不会永远停在这里。
+    static func openingReady(showsCover: Bool, posture: BookPosture?, facingColumns: FacingColumns?) -> Bool {
+        !showsCover && posture != nil && (posture == .closed || facingColumns != nil)
+    }
     /// 翻页动画的时长与曲线（计划 E3f，决策 33）。
     ///
     /// ── 为什么是滑动而不是 3D 翻卷 ──
