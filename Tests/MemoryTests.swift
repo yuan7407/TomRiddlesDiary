@@ -7,6 +7,7 @@
 //  · 攒够「保留 + 一批」才压，压掉的正好是最旧的那一批，压的时候新来的不受影响；
 //  · 压不出来时原样的对话不丢；
 //  · 存下来的文件是密文；钥匙不对、文件坏了要报错，**而且不拿空记忆覆盖那个文件**。
+//  2026-12-15：`MemoryKeyStore` 多了 `deleteKey()`（「删除全部日记」用），这里的假钥匙仓跟着补上；删除本身在 `DiaryEraserTests`。
 //
 
 import CryptoKit
@@ -48,6 +49,7 @@ nonisolated final class MemoryTests: XCTestCase {
         init(_ key: SymmetricKey? = nil) { self.key = key }
         func loadKey() throws -> SymmetricKey? { key }
         func saveKey(_ key: SymmetricKey) throws { self.key = key }
+        func deleteKey() throws { key = nil }
     }
 
     private func tempFile() -> URL {

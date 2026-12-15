@@ -26,6 +26,10 @@
 //  不得伪装成功）。所以这里抛错，由界面用世界观内的说法如实告诉用户。
 //
 
+//  ── 回答里多了「主题」（2026-12-15，计划 Q1）──
+//  `OracleReply.topic` 只用来给冥想盆的对话历史分组。历史本身从不放进 `OracleRequest`：
+//  请求里只有最近几轮记忆（`history`），冥想盆存的全文不外发。
+//
 import Foundation
 
 /// 交给魂的东西：文字，加上这一轮笔迹的图（可选）。不含笔画数据，理由见文件头。
@@ -152,6 +156,8 @@ nonisolated struct OracleReply: Equatable, Sendable {
     var needsCare: Bool = false
     /// 你在这一句里告诉他怎么叫你（「称呼：…」那一行，K2）。nil = 这一句里没有。
     var name: String? = nil
+    /// 这一轮的大概主题（「主题：…」那一行，计划 Q1）。只用来给冥想盆分组；nil = 没给或不在清单里。
+    var topic: String? = nil
 }
 
 /// 魂接不上的原因。**每一种都必须能对用户说清楚**，所以每种都带一句人话。

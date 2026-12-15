@@ -118,6 +118,9 @@ nonisolated enum InteractionSettings {
         static let nameMaxCharacters = 24
         /// 存在 App 的 Application Support 目录下的文件名，与钥匙串里那把钥匙的名字。
         static let fileName = "soul-memory.sealed"
+        /// 冥想盆的对话历史（计划 Q1，2026-12-15）：每一轮的全文，只给冥想盆看，从不发给模型。
+        /// 和记忆分两个文件：失败域独立，理由见 `SoulArchive` 文件头。同一把钥匙。
+        static let archiveFileName = "soul-archive.sealed"
         static let keychainService = "TomRiddlesDiary.memory"
         static let keychainAccount = "memory-key"
     }
