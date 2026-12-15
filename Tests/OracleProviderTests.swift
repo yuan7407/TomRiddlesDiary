@@ -16,6 +16,7 @@
 //
 //  2026-12-16 集成复审（上架就绪）：补「不能再发了就不重问」两条——用户在第一次往返期间撤回同意，
 //  说漏身份 / 回错语言的重问是撤回之后的新请求，假网络只许收到一个请求。
+//  2026-12-16 加：画被手机认成拉丁乱码时不逼他用英文回（请求措辞与回来后的重问各一条），以及有图时真英文照样重问。
 //
 
 import Foundation
@@ -459,6 +460,42 @@ nonisolated final class OracleProviderTests: XCTestCase {
         XCTAssertNil(WrittenLanguage.of("123 ?!"))
         XCTAssertTrue(OracleRequest(text: "hello", strokeCount: 3).userContent(text: "hello").contains(WrittenLanguage.englishOnlyNote))
         XCTAssertFalse(OracleRequest(text: "你好", strokeCount: 3).userContent(text: "你好").contains(WrittenLanguage.englishOnlyNote))
+    }
+
+    // MARK: 画被认成拉丁字母乱码时，不逼他用英文回（2026-12-16 converge 实测发现的 bug）
+
+    /// 有图、手机认出一串拉丁乱码：请求里只说「是英文字才用英文、是画就照平时」，不说「这一句是用英文写的」。
+    /// 没图时没有画的可能，照旧明说。
+    func testGarbledLatinWithAnImageDoesNotDemandEnglish() {
+        let garbled = "cs 1//1/ ///"
+        let withImage = OracleRequest(text: garbled, strokeCount: 17, handwriting: Data([0x89])).userContent(text: garbled)
+        XCTAssertFalse(withImage.contains(WrittenLanguage.englishOnlyNote), "一幅画也被说成了「用英文写的」")
+        XCTAssertTrue(withImage.contains(WrittenLanguage.englishIfWritingNote))
+        let textOnly = OracleRequest(text: "hello", strokeCount: 3).userContent(text: "hello")
+        XCTAssertTrue(textOnly.contains(WrittenLanguage.englishOnlyNote))
+        XCTAssertFalse(textOnly.contains(WrittenLanguage.englishIfWritingNote))
+    }
+
+    /// 他读到的是画、用中文回：手机认的字是拉丁乱码也不重问。
+    func testDrawingRoundIsNotAskedAgainForEnglish() async throws {
+        let transport = FakeTransport(json: readingReply(heard: "画：一朵云在下雨", said: "这场雨要下多久？"))
+        let reply = try await makeOracle(transport).respond(to: OracleRequest(text: "cs 1//1/ ///", strokeCount: 17, handwriting: Data([0x89])))
+        XCTAssertEqual(reply.text, "这场雨要下多久？")
+        let count = await transport.sentRequests.count
+        XCTAssertEqual(count, 1, "画的那一轮被当成英文重问了")
+        XCTAssertNil(WrittenLanguage.writtenLanguage(heard: "画：rain", deviceText: "rain"))
+    }
+
+    /// 有图、他读到的是真英文字、却用中文回：照样重问一次（有图时措辞变软，这道检查还兜着）。
+    func testEnglishWritingWithAnImageIsStillAskedAgain() async throws {
+        let transport = FakeTransport(responses: [
+            (Data(readingReply(heard: "hello", said: "你好。").utf8), 200),
+            (Data(readingReply(heard: "hello", said: "Hello. Who is writing?").utf8), 200),
+        ])
+        let reply = try await makeOracle(transport).respond(to: OracleRequest(text: "hello", strokeCount: 6, handwriting: Data([0x89])))
+        XCTAssertEqual(reply.text, "Hello. Who is writing?")
+        let count = await transport.sentRequests.count
+        XCTAssertEqual(count, 2)
     }
 
     /// 名单要认得出常见写法，大小写不敏感，而且要说清是哪个词。

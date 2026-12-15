@@ -152,8 +152,8 @@ nonisolated struct ChatCompletionsOracle: OracleProvider {
                                      needsCare: reading.needsCare, name: reading.name,
                                      revealedIdentity: reading.revealedIdentity, askedIdentity: reading.askedIdentity,
                                      topic: reading.topic, vignette: reading.vignette)
-            // 你写的是什么语言：先信他自己读到的（看图读的），没有再看手机认的字。
-            let written = WrittenLanguage.of(reading.heard ?? trimmed)
+            // 你写的是什么语言：先信他自己读到的（看图读的），没有再看手机认的字；读到的是画就不查（2026-12-16）。
+            let written = WrittenLanguage.writtenLanguage(heard: reading.heard, deviceText: trimmed)
             if attempt == 0, !WrittenLanguage.reply(reading.said, suits: written) {
                 // 不能再发了（撤回了同意）：照写第一次的回应，同「重问了还是中文就照写」。
                 guard await mayStillSend() else {
