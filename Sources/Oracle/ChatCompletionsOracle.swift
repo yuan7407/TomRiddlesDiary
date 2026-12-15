@@ -129,8 +129,8 @@ nonisolated struct ChatCompletionsOracle: OracleProvider {
                 reminder = Self.identityReminder
                 continue
             }
-            // 你写的是什么语言：先信他自己读到的（看图读的），没有再看手机认的字。
-            let written = WrittenLanguage.of(reading.heard ?? trimmed)
+            // 你写的是什么语言：先信他自己读到的（看图读的），没有再看手机认的字；读到的是画就不查（2026-12-16）。
+            let written = WrittenLanguage.writtenLanguage(heard: reading.heard, deviceText: trimmed)
             if attempt == 0, !WrittenLanguage.reply(reading.said, suits: written) {
                 #if DEBUG
                 print("── 魂 ── 你写的是英文，他用了中文，再问一次")

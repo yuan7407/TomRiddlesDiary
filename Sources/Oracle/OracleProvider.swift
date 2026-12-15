@@ -125,7 +125,10 @@ nonisolated struct OracleRequest: Equatable, Sendable {
             lines.append(trimmed)
         }
         // 手机认出来是纯英文：明说一句。只靠 system prompt 那条规则，真机上他照样用中文回（2026-11-18）。
-        if WrittenLanguage.of(trimmed) == .english { lines.append(WrittenLanguage.englishOnlyNote) }
+        // 有图时这串字母可能是画被认成的乱码，只说「是英文字才用英文」（2026-12-16，见 `WrittenLanguage` 文件头）。
+        if WrittenLanguage.of(trimmed) == .english {
+            lines.append(handwriting == nil ? WrittenLanguage.englishOnlyNote : WrittenLanguage.englishIfWritingNote)
+        }
         // 下笔的样子只在不寻常时才说（见 `WritingManner.isWorthMentioning`）。
         if let manner, manner.isWorthMentioning { lines.append(manner.sentenceForSoul) }
         return lines.joined(separator: "\n")
