@@ -137,7 +137,7 @@ nonisolated enum PaperLook {
         static let folio = Style(size: 10.5, tracking: 1.5, alpha: 0.42, semibold: false)
         /// 纸上的系统提示（读不出哪种文字、他这次没写出来……）。
         static let notice = Style(size: 12.5, tracking: 1.5, alpha: 0.62, semibold: false)
-        /// 开场那道线下面的「在这一页上手写。停笔，他会读。」（原型 size 12、字距 2.5、0.5）。
+        /// 开场时的那句提示（文案在 `SoulHand.Opening.hintText`；原型 size 12、字距 2.5、0.5）。
         static let openingHint = Style(size: 12, tracking: 2.5, alpha: 0.5, semibold: false)
         /// 他那页页脚的「他读到的是：「…」」（计划 R3/P9，原型 size 11、字距 1、0.5）：
         /// 离书口 46（左页）或折缝 12（右页），基线离下边 54；原文超过 20 个字就截断加省略号。

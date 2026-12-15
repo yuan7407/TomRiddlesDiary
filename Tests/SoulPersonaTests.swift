@@ -12,6 +12,10 @@
 //
 //  三、**打包的那份 `Persona.json` 本身能被解析**——它坏了，真的魂就装不起来。
 //
+//  四、**组装出来的 prompt 里有「被问起才报名字」和「别人怎么叫你」**（2026-11-19 用户）：
+//     这两段写在人设文件里，改 prompt 时一不小心删掉不会报错，只会让他开口就自报家门、
+//     或者把「my lord」说成是自己下的命令。断言的是用户给的那几条要点，不是措辞。
+//
 //  ── 恢复记录（H12，2026-11-16）──
 //  这 8 条里的大部分在 `d7b8f70`（删 IP 门禁那次）被一条写得太宽的删除误删，
 //  只剩一个末尾多逗号的坏夹具，而当时报的测试总数里少了它们，没人发现。
@@ -91,6 +95,33 @@ nonisolated final class SoulPersonaTests: XCTestCase {
     }
 
     // MARK: system prompt 组装
+
+    /// 打包人设组出来的 prompt：身份被问起才揭露，称呼按用户给的原著要点（2026-11-19）。
+    func testBundledPromptRevealsIdentityOnlyWhenAskedAndKnowsHisNames() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let persona = try SoulPersonaLoader.decode(Data(contentsOf: root.appendingPathComponent("Sources/Resources/Persona.json")))
+        let prompt = SoulSystemPrompt.compose(persona)
+
+        // 被问身份才揭露。
+        XCTAssertTrue(prompt.contains("被问起才说"))
+        XCTAssertTrue(prompt.contains("一开始你不说你是谁"))
+        XCTAssertTrue(prompt.contains("不报名字"))
+        for asked in ["「你是谁」", "「介绍下你自己」"] {
+            XCTAssertTrue(prompt.contains(asked), "没写明被「\(asked)」问到才揭露")
+        }
+        // 称呼要点：名字的来历、叫「伏地魔」不介意、叫「汤姆·里德尔」很介意、my lord 不是他下的命令。
+        for point in [
+            "I am Lord Voldemort", "麻瓜父亲的姓", "不敢说出这个名字",
+            "叫你「伏地魔」，你不介意", "很介意", "平庸",
+            "my Lord", "the Dark Lord", "Master", "不是你下的命令",
+        ] {
+            XCTAssertTrue(prompt.contains(point), "称呼要点少了「\(point)」")
+        }
+        // 原有红线不能被新段落挤掉。
+        XCTAssertTrue(prompt.contains("你不是人，也不假装是"))
+        XCTAssertTrue(prompt.contains("不说任何公司名"))
+        XCTAssertTrue(prompt.contains("每次 12 到 30 个字"))
+    }
 
     /// 名字、人设正文、语气都要在。
     func testComposedPromptCarriesEverything() throws {

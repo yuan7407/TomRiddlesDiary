@@ -8,6 +8,7 @@
 //  修法是翻页后仍然隔着书脊写（新页是空的）。单元测试只测 `composeAcrossSpine` 测不出这个——
 //  故障在模型的「退回 → 翻页 → 再装配」这条链上，所以这里驱动整个模型。
 //  坐标用 Duo 内屏实测值：951 × 669，折缝 x 455.5、宽 40，安全区右 84、下 34，页边距 53.5。
+//  2026-11-19：外屏开场那条改成守「不划线」（用户取消了开场那道线）。
 //
 
 import PencilKit
@@ -130,7 +131,8 @@ nonisolated final class SpineRoundTests: XCTestCase {
         }
     }
 
-    /// 计划 S6：外屏翻开以后他先开口——两句写在页顶，下面替你划一道线，线下是提示，全在纸上。
+    /// 计划 S6：外屏翻开以后他先开口——两句写在页顶，下面隔一段是提示，全在纸上。
+    /// 2026-11-19 起不再替你划线：纸上的墨只有他那两句，提示离排版框底边隔 `singlePageHintBelowText`。
     @MainActor
     func testOpeningOnTheOuterScreen() async throws {
         let model = DiaryPageModel(recognizer: StubReader(), oracle: StubOracle(text: replyText), composer: .forSoul())
@@ -144,6 +146,13 @@ nonisolated final class SpineRoundTests: XCTestCase {
         let hint = try XCTUnwrap(model.openingHintPoint)
         XCTAssertLessThan(hint.y, page.bottom)
         XCTAssertGreaterThan(hint.y, box.top, "提示应该在他那两句下面")
+        // 原来那道线画在字下面 150 原型单位、提示上面 44 处；墨的底边要是越过了那里，就是又划了线。
+        // 不和 194 比死：手绘化的抖动让墨比排版框多出零点几点。
+        let o = SoulHand.Opening.self
+        XCTAssertGreaterThan(
+            hint.y - box.bottom, (o.singlePageHintBelowText - o.hintBelowMidline) * PaperLook.pointsPerPrototypeUnit,
+            "他那两句下面多了墨：开场又划线了？"
+        )
     }
 
     // MARK: P7 姿态就是模式

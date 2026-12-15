@@ -3,7 +3,9 @@
 //  测试目标：计划 P6「他先开口」——Persona.json 的开场白、模型的 openBook。
 //
 //  为什么这样测：开场白是他的话，放在人设文件里，写漏一组钟点不会报错，只会某个时段不开场；
-//  开场的位置照原型（他在左页、和右页 0.25 纸高齐平，线在右页），写反了就是两页互换。
+//  开场的位置照原型（他在左页、和右页 0.25 纸高齐平，提示在右页），写反了就是两页互换。
+//  2026-11-19 用户改了三处，这里各守一条：开场不再替你在右页划线；提示不说「在这一页」，
+//  说「在任何地方……跟「？」对话」；他一开始不报名字（开场白里不许出现他的任何名字）。
 //  坐标用 Duo 内屏实测值：951 × 669，折缝 x 455.5、宽 40，安全区右 84、下 34。
 //
 
@@ -32,8 +34,34 @@ nonisolated final class OpeningTests: XCTestCase {
         XCTAssertEqual(opening.lines(hour: 2, name: nil), "这么晚了，还醒着。\n怎么称呼你？")
     }
 
+    /// 他一开始不说自己是谁（2026-11-19 用户）：任何钟点、知不知道你的称呼，开场白里都没有他的名字。
+    func testGreetingNeverSaysHisName() throws {
+        let opening = try bundledOpening()
+        for hour in 0 ..< 24 {
+            for name in [nil, "MM"] {
+                let lines = try XCTUnwrap(opening.lines(hour: hour, name: name))
+                for his in ["汤姆", "里德尔", "伏地魔", "Tom", "Riddle", "Voldemort"] {
+                    XCTAssertFalse(lines.contains(his), "\(hour) 点的开场白报了名字「\(his)」：\(lines)")
+                }
+            }
+        }
+    }
+
+    /// 提示不说「在这一页」，说哪里都能写、用手指或笔、跟「？」对话（2026-11-19 用户）。
+    func testHintSaysAnywhereAndCallsHimQuestionMark() {
+        let hint = SoulHand.Opening.hintText
+        XCTAssertFalse(hint.contains("在这一页"), "提示还在说「在这一页」：\(hint)")
+        XCTAssertTrue(hint.contains("任何地方"))
+        XCTAssertTrue(hint.contains("手指或笔"))
+        XCTAssertTrue(hint.contains("「？」"), "提示里应该用「？」称呼他，不报名字")
+        for his in ["汤姆", "里德尔", "伏地魔"] {
+            XCTAssertFalse(hint.contains(his), "提示报了他的名字「\(his)」")
+        }
+    }
+
+    /// 他写在左页；右页上一笔墨都没有——那道线取消了（2026-11-19 用户），提示仍在右页。
     @MainActor
-    func testOpeningIsWrittenOnTheLeftWithALineOnTheRight() async throws {
+    func testOpeningIsWrittenOnTheLeftAndDrawsNoLine() async throws {
         let spread = SpreadGeometry(
             bounds: PageRegion(left: 0, top: 0, width: 951, height: 669),
             fold: PageRegion(left: 455.5, top: 0, width: 40, height: 669)
@@ -47,11 +75,11 @@ nonisolated final class OpeningTests: XCTestCase {
 
         let reply = try XCTUnwrap(model.reply, "没有开场")
         XCTAssertTrue(model.greetingOnPage)
-        let line = try XCTUnwrap(reply.sequence.polylines.last)
-        XCTAssertTrue(line.points.allSatisfy { $0.x > 495.5 }, "那道线应该在右页")
-        let words = PageRegion.covering(Array(reply.sequence.polylines.dropLast()))
-        XCTAssertLessThan(try XCTUnwrap(words).right, 455.5, "他的话应该在左页")
-        XCTAssertNotNil(model.openingHintPoint)
+        for polyline in reply.sequence.polylines {
+            XCTAssertTrue(polyline.points.allSatisfy { $0.x < 455.5 }, "右页上有墨：开场又划线了？")
+        }
+        let hint = try XCTUnwrap(model.openingHintPoint)
+        XCTAssertGreaterThan(hint.x, 495.5, "提示应该在右页")
 
         // 一次启动只开一次场。
         await model.openBook(lines: "又一次", spreadHeight: 669)

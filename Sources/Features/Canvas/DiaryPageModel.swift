@@ -41,6 +41,8 @@
 //  代价是识别频率随页面变长而变贵。真机测出识别延迟后若发现太贵，就把它降级成
 //  只在成页时识别，同时失去标点加速（属计划 B 性能优化）。
 //
+//  2026-11-19：开场不再替你在右页划那道线（用户要求取消），只写他的两句，提示留在原处。
+//
 
 import Foundation
 import PencilKit
@@ -878,10 +880,10 @@ final class DiaryPageModel {
     private(set) var openingShown = false
     /// 纸上那段是开场白。第一次成页时它让开（见 `commit`）。
     private(set) var greetingOnPage = false
-    /// 开场那道线下面那句提示的位置（中点、页面坐标）。你落笔后清掉；nil 表示不显示。
+    /// 开场那句提示的位置（中点、页面坐标）。你落笔后清掉；nil 表示不显示。
     private(set) var openingHintPoint: Point2D?
 
-    /// 翻开本子：他先开口，再替你在右页划一道线。不问模型，所以不用等网络。
+    /// 翻开本子：他先开口（不报名字，也不再替你划线）。不问模型，所以不用等网络。
     ///
     /// 「你」默认在右页（原型 present.yourSide = 'R'），所以他写在左页，和右页纸高 0.25 处齐平。
     /// 只在对开（有两页的栏位）、纸上还什么都没有的时候开场：开到一半你已经在写，就不再插一段进来。
@@ -918,18 +920,10 @@ final class DiaryPageModel {
         #endif
     }
 
-    /// 他那道线：从 `start` 往右 `length`，在 `y` 高度，往右上抬一点、起伏照原型。
-    private func openingLine(start: Double, y: Double, length: Double) -> Polyline {
-        let o = SoulHand.Opening.self
-        let unit = PaperLook.pointsPerPrototypeUnit
-        let steps = Double(max(1, o.lineWobble.count - 1))
-        return Polyline(points: o.lineWobble.enumerated().map { index, wobble in
-            let u = Double(index) / steps
-            return Point2D(x: start + u * length, y: y - u * o.lineRise * unit + wobble * unit)
-        })
-    }
-
-    /// 摊开的对开：他写在左页、和右页纸高 0.25 齐平，替你在右页纸高一半处划一道线（原型 startIntro）。
+    /// 摊开的对开：他写在左页、和右页纸高 0.25 齐平（原型 startIntro）；提示在右页纸高一半往下一点。
+    ///
+    /// 原型在这里还替你在右页划一道线，2026-11-19 用户要求取消，所以只写字、不画线；
+    /// 提示留在原来线下的位置（`SoulHand.Opening` 里写了这些值从那道线怎么推出来）。
     private func composeSpreadOpening(
         _ lines: String, columns: FacingColumns, page: PageRegion, spreadHeight: Double
     ) throws -> (composed: ComposedReply, hint: Point2D) {
@@ -937,35 +931,26 @@ final class DiaryPageModel {
         let o = SoulHand.Opening.self
         let anchor = PageRegion(left: columns.trailing.left, top: spreadHeight * o.anchorTopOfHeight, width: 1, height: 1)
         let foldRight = fold?.right ?? (columns.spineX + PaperLook.foldWidthPoints / 2)
-        let lineStart = foldRight + o.lineInsetFromFold * unit
-        let lineY = spreadHeight * o.lineHeightOfHeight
         let composed = try composer.composeAcrossSpine(
             lines, facing: anchor, columns: columns,
             on: inkMap(writableArea: page, glyphSize: HandwritingFeel.referenceGlyphHeightInPoints, includingFold: false),
-            seed: HandwritingFeel.defaultSeed, then: [openingLine(start: lineStart, y: lineY, length: o.lineLength * unit)]
+            seed: HandwritingFeel.defaultSeed
         )
-        return (composed, Point2D(x: lineStart + o.lineLength * unit / 2, y: lineY + o.hintBelowLine * unit))
+        let hint = Point2D(x: foldRight + o.hintCenterFromFold * unit, y: spreadHeight * o.hintMidlineOfHeight + o.hintBelowMidline * unit)
+        return (composed, hint)
     }
 
-    /// 外屏只有一页（计划 S6）：他的两句写在页顶，下面隔一段替你划一道线，线下是那句印刷体提示。
-    /// 线的长度取原型的长度、但不超过页宽的 `singlePageLineShare`；线居中。
+    /// 外屏只有一页（计划 S6）：他的两句写在页顶，下面隔一段（留给你写称呼）是那句印刷体提示，横向居中。
+    /// 提示要是落到纸外，就报放不下，不把它印在看不见的地方。
     private func composeSinglePageOpening(_ lines: String, page: PageRegion) throws -> (composed: ComposedReply, hint: Point2D) {
         let unit = PaperLook.pointsPerPrototypeUnit
         let o = SoulHand.Opening.self
         let map = inkMap(writableArea: page, glyphSize: HandwritingFeel.referenceGlyphHeightInPoints)
-        // 先排一次字，知道字写到多低，线才知道画在哪。
-        let text = try composer.composeOnSinglePage(lines, below: nil, page: page, on: map, seed: HandwritingFeel.defaultSeed)
-        let length = min(o.lineLength * unit, page.width * o.singlePageLineShare)
-        let lineStart = page.left + (page.width - length) / 2
-        let lineY = text.placement.region.bottom + o.singlePageLineBelowText * unit
-        let hint = Point2D(x: lineStart + length / 2, y: lineY + o.hintBelowLine * unit)
+        let composed = try composer.composeOnSinglePage(lines, below: nil, page: page, on: map, seed: HandwritingFeel.defaultSeed)
+        let hint = Point2D(x: page.left + page.width / 2, y: composed.placement.region.bottom + o.singlePageHintBelowText * unit)
         guard hint.y < page.bottom else {
             throw ReplyPlacementFailure.noRoomOnThisPage
         }
-        let composed = try composer.composeOnSinglePage(
-            lines, below: nil, page: page, on: map, seed: HandwritingFeel.defaultSeed,
-            then: [openingLine(start: lineStart, y: lineY, length: length)]
-        )
         return (composed, hint)
     }
 

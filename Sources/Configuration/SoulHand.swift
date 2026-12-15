@@ -10,6 +10,9 @@
 //  **没有真机复核**。长度凡是写「原型单位」的，乘 `PaperLook.pointsPerPrototypeUnit` 换成页面点；
 //  写「字高」的是字高的比例，和引擎的单位契约（决策 25）一致。
 //
+//  2026-11-19：开场那道线按用户要求取消，线的形状常量删掉；提示仍放在原来线下的位置，
+//  提示文案改成「在任何地方……跟「？」对话」（理由见 `Opening`）。
+//
 
 import Foundation
 
@@ -72,31 +75,34 @@ nonisolated enum SoulHand {
     static let alignRaise: Double = 0.12
     static let alignJitter: Double = 14
 
-    // MARK: 开场（计划 P6，原型 startIntro() 与 composeHis 的 withLine）
+    // MARK: 开场（计划 P6，原型 startIntro()）
 
-    /// 他先开口。说什么在 Persona.json 的 `opening`（那是他的话）；这里只放「在哪、什么时候、线怎么划」。
+    /// 他先开口。说什么在 Persona.json 的 `opening`（那是他的话）；这里只放「在哪、什么时候、提示放哪」。
+    ///
+    /// 2026-11-19 用户要求取消开场时他替你在右页划的那道线（原型 withLine）。提示原先挂在线下，
+    /// 线去掉以后提示**留在原处**：位置照旧由原型那道线推出（见下面每个值的出处），只是不再画线。
     enum Opening {
         /// 翻开后多久落第一笔（秒）。原型 minAt = 开场 + 1.1：先让纸静一下，再开口。
         static let delay: TimeInterval = 1.1
         /// 他那两行和「你那一页」的哪个高度齐平：纸高的 0.25（原型 present.top = H × 0.25）。
         static let anchorTopOfHeight: Double = 0.25
-        /// 替你划的那道线：在你那一页，从折缝外 60 原型单位起，长 250，纸高一半处，往右上抬 5。
-        static let lineInsetFromFold: Double = 60
-        static let lineLength: Double = 250
-        static let lineHeightOfHeight: Double = 0.5
-        static let lineRise: Double = 5
-        /// 线上六个点的上下抖动（原型单位），首尾为 0。原型逐个写死的值，照抄。
-        static let lineWobble: [Double] = [0, 1.5, -1, 1, -1.5, 0]
-        /// 线下那句印刷体提示：线中点下方 44，翻开约 6 秒后淡出来（原型 smooth(5.5, 6.5)）。
-        static let hintBelowLine: Double = 44
+        /// 对开时提示的中点离折缝右边多远（原型单位）：原型那道线从折缝外 60 起、长 250，中点在 60 + 125。
+        static let hintCenterFromFold: Double = 185
+        /// 对开时提示的高度：纸高一半（原型那道线的高度）再往下 44 原型单位（原型提示在线中点下方 44）。
+        static let hintMidlineOfHeight: Double = 0.5
+        static let hintBelowMidline: Double = 44
+        /// 提示翻开约 6 秒后淡出来（原型 smooth(5.5, 6.5)）。
         static let hintDelay: TimeInterval = 5.5
         static let hintFade: TimeInterval = 1
         /// 系统说的话，不进人设。
-        static let hintText = "在这一页上手写。停笔，他会读。"
-        /// 外屏只有一页时（计划 S6）：线画在他那两句下面隔多远（原型单位），线最长占页宽的多少。
-        /// 原型没有单页的版式。隔 150（约 160 点）是给你写称呼留的地方：2026-11-18 真机上用手指写「我叫Tom」
+        ///
+        /// 2026-11-19 用户改：不说「在这一页写」（画布本来就是整张纸，哪里都能写），
+        /// 也不说出他是谁——一开始只叫他「？」，他被问起才报名字（见 Persona.json）。
+        /// 分两行：一行放不下对开右页和外屏（约 26 个字、四百来点宽）。
+        static let hintText = "在任何地方，用手指或笔，跟「？」对话。\n停笔，他会读。"
+        /// 外屏只有一页时（计划 S6）：提示在他那两句下面隔多远（原型单位），横向居中。原型没有单页的版式。
+        /// 194 = 原来的线隔 150 + 线下 44。隔 150（约 160 点）是给你写称呼留的地方：2026-11-18 真机上用手指写「我叫Tom」
         /// 一行就有一百来点高，原来隔 70 时字压到了线上（用户「留给人写自己称呼的地方又太小了」）。
-        static let singlePageLineBelowText: Double = 150
-        static let singlePageLineShare: Double = 0.7
+        static let singlePageHintBelowText: Double = 194
     }
 }

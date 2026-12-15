@@ -121,7 +121,7 @@ struct DiaryPageView: View {
                             .allowsHitTesting(false)
                     }
 
-                    // 开场那道线下面的提示：印刷体，是系统说的话（计划 P6）。你落笔后模型会清掉它。
+                    // 开场那句提示：印刷体，是系统说的话（计划 P6）。你落笔后模型会清掉它。
                     if let point = model.openingHintPoint {
                         PrintedNotice(text: SoulHand.Opening.hintText, style: PaperLook.Printed.openingHint)
                             .fixedSize()
@@ -315,7 +315,7 @@ struct DiaryPageView: View {
 
     /// 纸上提示的边距：在 `pageInsets` 的基础上，有竖缝时把它限制在右页之内（计划 P2）。
     ///
-    /// 为什么是右页：原型里「在这一页上手写」的提示和他的第一句话都在右页，左页留给你写；
+    /// 为什么是右页：原型里开场那句提示和他的第一句话都在右页，左页留给你写；
     /// 2026-11-17 实测之前，识别提示是一整行横跨书脊的。没有缝（外屏）或缝是横的时，照旧用整页。
     /// - Parameter belowDateWithSafeTop: 提示放在页眉日期下面时传安全区顶边，提示会让开日期那一行；
     ///   放在页底的提示传 nil。

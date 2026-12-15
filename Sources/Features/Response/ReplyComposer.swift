@@ -34,6 +34,10 @@
 //  定落点 → 排版 → 手绘化（含整段提速，见 `HandwritingFeel.soulWritesFasterThanHumanBy`）→ 节奏。节奏只改时间不改几何，所以放在最后；
 //  默认不加（`cadence` 为 nil），App 在 `DiaryPageView` 构造模型时显式打开，现有测试不受影响。
 //
+//  ── 2026-11-19：去掉「字后面多写几笔」──
+//  P6 开场时他替你在右页划一道线，那几笔曾经从这里跟在字后面交进来（当作一个破折号对账）。
+//  用户要求取消那道线，这条路就没有调用方了，整段删掉，不留一个没人用的参数。
+//
 
 import Foundation
 
@@ -161,14 +165,13 @@ nonisolated struct ReplyComposer: Sendable {
         facing writing: PageRegion,
         columns: FacingColumns,
         on inkMap: PageInkMap,
-        seed: UInt64,
-        then extraStrokes: [Polyline] = []
+        seed: UInt64
     ) throws -> ComposedReply {
         var random = SeededRandomNumberGenerator(seed: seed &+ 7)
         let jitter = (Double.random(in: 0 ..< 1, using: &random) - 0.5) * SoulHand.alignJitter * PaperLook.pointsPerPrototypeUnit
         // 和你那句齐平：第一行顶边 = 你那句的顶边 − 0.12 字高 ± 7。
         return try compose(
-            text, inColumn: columns.column(facing: writing), slot: .acrossSpine, on: inkMap, seed: seed, then: extraStrokes,
+            text, inColumn: columns.column(facing: writing), slot: .acrossSpine, on: inkMap, seed: seed,
             wantedTops: { size in [writing.top - size * SoulHand.alignRaise + jitter] }
         )
     }
@@ -184,10 +187,9 @@ nonisolated struct ReplyComposer: Sendable {
         below writing: PageRegion?,
         page: PageRegion,
         on inkMap: PageInkMap,
-        seed: UInt64,
-        then extraStrokes: [Polyline] = []
+        seed: UInt64
     ) throws -> ComposedReply {
-        try compose(text, inColumn: page, slot: .singlePage, on: inkMap, seed: seed, then: extraStrokes, wantedTops: { size in
+        try compose(text, inColumn: page, slot: .singlePage, on: inkMap, seed: seed, wantedTops: { size in
             let gap = size * (SoulHand.lineSpacingRatio - 1)   // 一道行距的空：和行与行之间同一个空
             return (writing.map { [$0.bottom + gap] } ?? []) + [page.top]
         })
@@ -202,7 +204,6 @@ nonisolated struct ReplyComposer: Sendable {
         slot: ReplyPlacement.Slot,
         on inkMap: PageInkMap,
         seed: UInt64,
-        then extraStrokes: [Polyline] = [],
         wantedTops: (Double) -> [Double]
     ) throws -> ComposedReply {
         let unit = PaperLook.pointsPerPrototypeUnit
@@ -244,7 +245,7 @@ nonisolated struct ReplyComposer: Sendable {
             guard let region = laidOut.boundingBox else { throw ReplyPlacementFailure.textProducesNoInk(laidOut.uncoveredCharacters) }
             guard inkMap.isFree(region) else { continue }
             let placement = ReplyPlacement(origin: Point2D(x: x, y: y), lineWidth: width, region: region, slot: slot)
-            return finish(text, laidOut: laidOut, placement: placement, glyphSize: size, seed: seed, extraStrokes: extraStrokes)
+            return finish(text, laidOut: laidOut, placement: placement, glyphSize: size, seed: seed)
         }
         throw ReplyPlacementFailure.noRoomOnThisPage
     }
@@ -304,25 +305,16 @@ nonisolated struct ReplyComposer: Sendable {
         )
     }
 
-    /// 额外笔画在笔法与节奏眼里算作哪个字：破折号——一笔平直的线，不是楷书，前后有停顿。
-    static let extraStrokesGlyph: Character = "—"
-
     /// 两条装配路径共用的后半段：手绘化 → 笔法 → 节奏。
     private func finish(
-        _ text: String, laidOut: LaidOutGlyphStrokes, placement: ReplyPlacement, glyphSize: Double, seed: UInt64,
-        extraStrokes: [Polyline] = []
+        _ text: String, laidOut: LaidOutGlyphStrokes, placement: ReplyPlacement, glyphSize: Double, seed: UInt64
     ) -> ComposedReply {
-        // 字写完以后再加的几笔（开场时替你划的那道线，P6）不属于任何一个字。
-        // 笔法和节奏都按「一个字、它有几笔」来对账（`ReplyCadence` 会严格核对），所以把它们当成
-        // 一个破折号交进去：笔法不给它楷书的粗细，节奏把它排在最后一个字之后（原型 la: true、前停 0.55 秒）。
-        let polylines = laidOut.polylines + extraStrokes
         let glyphs = laidOut.placedCharacters
-            + (extraStrokes.isEmpty ? [] : [Self.extraStrokesGlyph])
-        let strokeCounts = laidOut.strokeCountsPerGlyph + (extraStrokes.isEmpty ? [] : [extraStrokes.count])
+        let strokeCounts = laidOut.strokeCountsPerGlyph
         // ③ 手绘化。参考尺度传当前字号，因为所有手感量都是「字高的比例」（决策 25）：
         //    字写得小，手抖幅度也该跟着小。
         let sequence = pipeline.process(
-            polylines,
+            laidOut.polylines,
             configuration: HandwritingFeel.humanizerConfiguration(referenceScale: glyphSize),
             seed: seed,
             // 魂写字比真人快（倍数是用户拍板的，见配置）。整体缩放而不是调书写速度，
