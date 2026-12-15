@@ -1,0 +1,22 @@
+{
+  // Node 侧（上海 + 单元测试）的编译配置。
+  // 排除两个只在 Cloudflare Workers 里存在的文件：它们 import "cloudflare:workers"，
+  // Node 下既编不过也用不上；它们由 tsconfig.worker.json 单独做类型检查、由 wrangler 打包。
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "resolveJsonModule": true,
+    "rootDir": ".",
+    "outDir": "dist",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "skipLibCheck": true,
+    "sourceMap": false
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "test/fixtures/*.json"],
+  "exclude": ["src/entry-worker.ts", "src/store-durable.ts", "dist", "node_modules"]
+}

@@ -1,0 +1,7 @@
+# 本地 `wrangler dev` 用的变量模板。复制成 .dev.vars（已被 .gitignore 挡住）再改。
+# 这里只放占位值：本地冒烟不需要真 key，假值会让转发得到上游 401 → 我们回 502，这正好能看出链路通了。
+# 真 key 只用 `npx wrangler secret put DEEPSEEK_API_KEY` 放进 Cloudflare，绝不写进任何文件。
+DEEPSEEK_API_KEY=fake-upstream-key
+LOG_HASH_SALT=local-dev-salt-not-a-secret
+APPLE_TEAM_ID=
+ATTEST_BYPASS_UNTIL=

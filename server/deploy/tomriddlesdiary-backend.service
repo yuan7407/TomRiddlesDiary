@@ -1,0 +1,45 @@
+# tomriddlesdiary-backend.service — 上海服务器上的 systemd 服务定义
+#
+# 所属：server/deploy。装到 /etc/systemd/system/（systemd 只认这个位置；这是本服务唯一放在
+# /opt/tomriddlesdiary 外面的文件）。
+# 为什么这样写：
+# - 独立系统用户 tomriddlesdiary，不碰服务器上已有项目（/opt/pangan_quant、/opt/trading_instinct 等）。
+# - 用系统已装的 /usr/bin/node（v20.20.0），不升级不替换；只执行我们自己目录里的 dist/。
+# - 加固：只能写 /opt/tomriddlesdiary/var；看不到 /home 与 /root；不能提权；限内存 256M、CPU 50%，
+#   即使出问题也挤不到同机的其它项目。
+# - 只监听 127.0.0.1:8787（端口由环境文件 PORT 决定，代码里只绑回环地址）。
+# - 日志走 journald：journalctl -u tomriddlesdiary-backend，只有元数据行。
+
+[Unit]
+Description=Tom Riddle's Diary backend (App Attest gate + DeepSeek forwarder, stores no diary content)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tomriddlesdiary
+Group=tomriddlesdiary
+WorkingDirectory=/opt/tomriddlesdiary/app
+EnvironmentFile=/opt/tomriddlesdiary/etc/backend.env
+ExecStart=/usr/bin/node /opt/tomriddlesdiary/app/dist/src/entry-node.js
+Restart=on-failure
+# 崩溃后等 5 秒再拉起，避免配置错误时疯狂重启刷日志。
+RestartSec=5
+SyslogIdentifier=tomriddlesdiary-backend
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/opt/tomriddlesdiary/var
+UMask=0077
+MemoryMax=256M
+CPUQuota=50%
+
+[Install]
+WantedBy=multi-user.target

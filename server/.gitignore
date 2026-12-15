@@ -1,0 +1,6 @@
+# server/ 自己的忽略项：依赖、编译产物、构建时生成的隐私政策文本、wrangler 本地状态、本地密钥变量。
+node_modules/
+dist/
+src/generated/
+.wrangler/
+.dev.vars

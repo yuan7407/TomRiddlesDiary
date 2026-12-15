@@ -1,0 +1,23 @@
+{
+  "name": "tomriddlesdiary-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tom Riddle's Diary 安全后端：App Attest 校验、限流、只转发不保存。",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/embed-privacy.mjs && tsc -p tsconfig.json",
+    "typecheck": "node scripts/embed-privacy.mjs && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.worker.json --noEmit",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "dev:worker": "node scripts/embed-privacy.mjs && wrangler dev",
+    "deploy:worker": "node scripts/embed-privacy.mjs && wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261211.1",
+    "@types/node": "20.19.43",
+    "typescript": "5.9.3",
+    "wrangler": "4.173.1"
+  }
+}

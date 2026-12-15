@@ -1,0 +1,26 @@
+# Cloudflare Workers 部署配置（海外后端）。
+# 职责：声明入口、Durable Object 绑定与非机密变量。机密（DEEPSEEK_API_KEY、LOG_HASH_SALT）
+# 只用 `wrangler secret put` 放进 Cloudflare，不出现在这里。
+# 为什么关 observability：Cloudflare 的调用日志会带请求头和来访 IP，违反「只记元数据」；
+# 排查时用 `npx wrangler tail` 实时看我们自己打的元数据行。
+name = "tomriddlesdiary"
+main = "src/entry-worker.ts"
+compatibility_date = "2026-12-15"
+workers_dev = true
+
+[observability]
+enabled = false
+
+[vars]
+# 待填：拿到 Apple Developer Team ID（10 位大写字母数字）后填这里并重新部署。空 = /v1/attest 回 503。
+APPLE_TEAM_ID = ""
+# 临时放行开关，默认空 = 关。只建议在部署命令里用 --var 临时打开（见 server/README.md），不要写死在这里。
+ATTEST_BYPASS_UNTIL = ""
+
+[[durable_objects.bindings]]
+name = "STATE"
+class_name = "BackendState"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["BackendState"]

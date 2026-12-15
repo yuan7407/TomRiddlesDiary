@@ -1,0 +1,18 @@
+{
+  // Workers 侧只做类型检查（noEmit），打包交给 wrangler 自带的 esbuild。
+  // 不带 Node 类型：核心文件若误用了 Node 专有 API，这里会直接报错，
+  // 这正是「一份核心代码两处跑」的守门检查。
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "types": ["@cloudflare/workers-types"],
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "files": ["src/entry-worker.ts", "src/store-durable.ts"]
+}
