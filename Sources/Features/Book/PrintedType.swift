@@ -16,6 +16,7 @@
 //
 //  2026-12-15 文案改为 String Catalog 本地化（上架就绪）：「他读到的是」那一行跟随系统语言取中 / 英。
 //  页眉日期与页码仍印中文数字（`ChineseNumerals`），那是既有设计，不随系统语言变。
+//  同日求助条正文改为按地区（上架就绪）：`CareSlipView` 取 `CrisisLines.slipText`，地区跟随系统「地区」设置。
 //
 
 import CoreText
@@ -174,7 +175,8 @@ struct HeardLine: View {
     }
 }
 
-/// 纸外的求助条（决策 67）：普通的系统界面，故意不像纸。文案与颜色在 `PaperLook.CareSlip`。
+/// 纸外的求助条（决策 67）：普通的系统界面，故意不像纸。颜色尺寸在 `PaperLook.CareSlip`，
+/// 正文按系统「地区」设置取当地号码（`CrisisLines`），没有核对过号码的地区给不含号码的通用说明。
 struct CareSlipView: View {
     let onDismiss: () -> Void
 
@@ -182,7 +184,7 @@ struct CareSlipView: View {
         let slip = PaperLook.CareSlip.self
         let ink = Color(.sRGB, red: slip.ink.red, green: slip.ink.green, blue: slip.ink.blue)
         HStack(alignment: .center, spacing: 16) {
-            Text(slip.text)
+            Text(CrisisLines.slipText(region: Locale.current.region?.identifier))
                 .font(.callout)
                 .foregroundStyle(ink)
                 .textSelection(.enabled)
