@@ -55,6 +55,11 @@
 //  同意书书写中你落笔，不冻结（对决策 14 的唯一例外）：冻结会让同意书半截停住、这次启动再也看不全，
 //  却要求你画勾表示同意。撤回走 `revokeSharingConsent()`（入口在冥想盆，另一条分支做）。
 //
+//  ── 2026-12-15 一天没写就提醒（上架就绪）──
+//  `reminder`（`WritingReminder`）只在两处被调：画勾同意那一刻（`consentWasGiven`，申请通知权限）和
+//  已同意的用户每写完一轮（`commit()` 过了同意闸门之后，把提醒往后推）。默认 nil：测试不碰系统通知。
+//  放在模型里而不是界面里：「这一轮是不是已同意用户真的写了一轮」只有模型知道。
+//
 
 import Foundation
 import PencilKit
@@ -224,6 +229,8 @@ final class DiaryPageModel {
     private let composer: ReplyComposer
     /// 他记得的东西（计划 K 组）。界面要读称呼（开场白）和问题（印在纸上），所以不是 private。
     let memory: SoulMemory
+    /// 一天没写就提醒一次（上架就绪）。nil = 不提醒（测试默认）。
+    private let reminder: WritingReminder?
 
     /// 最后一次抬笔的时刻，单调时钟。nil 表示笔正在纸上或还没写过。
     private var lastLift: ContinuousClock.Instant?
@@ -248,7 +255,8 @@ final class DiaryPageModel {
         trigger: PageCommitTrigger = PageCommitTrigger(),
         oracle: OracleProvider? = DiaryPageModel.defaultOracle,
         composer: ReplyComposer = ReplyComposer(),
-        memory: SoulMemory = SoulMemory(vault: nil)
+        memory: SoulMemory = SoulMemory(vault: nil),
+        reminder: WritingReminder? = nil
     ) {
         self.reader = reader
         self.recognizer = recognizer
@@ -256,6 +264,7 @@ final class DiaryPageModel {
         self.oracle = oracle
         self.composer = composer
         self.memory = memory
+        self.reminder = reminder
     }
 
     /// 这个构建默认用哪个魂。判断全在 `OracleAssembly` 里，这里只是转发。
@@ -607,6 +616,8 @@ final class DiaryPageModel {
             takeConsentRound(round, drawing: drawing)
             return
         }
+        // 已同意的用户真的写了一轮：把「一天没写」的提醒往后推（只重排，不申请权限）。
+        Task { [reminder] in await reminder?.userWrote() }
 
         setPhase(.understanding)
         recognitionTask?.cancel()
@@ -1008,8 +1019,10 @@ final class DiaryPageModel {
         consentWasGiven()
     }
 
-    /// 用户刚刚画勾同意的那一刻。之后的事（申请通知权限）挂在这里，见上架就绪的通知那一步。
-    private func consentWasGiven() {}
+    /// 用户刚刚画勾同意的那一刻：用系统弹窗申请一次通知权限（拒绝过就不再问，规则在 `WritingReminder`）。
+    private func consentWasGiven() {
+        Task { [reminder] in await reminder?.consentGiven() }
+    }
 
     /// 摊开的对开：他写在左页、和右页纸高 0.25 齐平（原型 startIntro）；提示在右页纸高一半往下一点。
     ///

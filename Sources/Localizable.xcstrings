@@ -1,6 +1,23 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "一天没写了。纸还空着，等你写下一句。" : {
+      "comment" : "一天没写日记时的本地通知正文；标题留空，系统会显示 App 名",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It's been a day since you last wrote. The page is still waiting for your next line."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一天没写了。纸还空着，等你写下一句。"
+          }
+        }
+      }
+    },
     "他的记忆打不开了：钥匙串出错（%d）。旧的记忆没有被删，也不会被覆盖。" : {
       "comment" : "记忆报错：钥匙串出错，括号里是系统错误码",
       "localizations" : {
