@@ -10,7 +10,15 @@
 //  为什么要隔这一层：
 //  折叠屏接口是 iOS 27.1 才有的，而工程的部署目标是 26.0，iPad 和普通 iPhone 根本没有合页。
 //  把 `#available` 和「没有合页时怎么办」收在一处，别的地方就不用到处判断设备。
-//  没有合页的设备一律当作「摊平、没有折缝」，这不是兜底：对它们来说这就是事实。
+//  没有合页的设备一律当作一块单页屏（`BookPosture.withoutHinge`，和 Duo 合上时的外屏一样），
+//  这不是兜底：对它们来说这就是事实。
+//
+//  2026-12-16 修（上架就绪）：iOS 27.1 起这里只靠 `onHingeChange`，而没有合页的设备（普通 iPhone、
+//  iPad 兼容模式）一次都不回调（FEAT-004 在 iPhone 17 模拟器上 12 秒内没收到），姿态永远是「还不知道」，
+//  开场与同意书永远不出现。系统没有「这台有没有合页」的公开接口（查过 iOS 27.3 SDK 的 SwiftUI 与
+//  UIKit 头文件，只有 `onHingeChange` / `UIHingeInteraction`），所以改成：等 `BookFeel.hingeSilenceSeconds`
+//  还没收到就报 `withoutHinge`。Duo 启动即报（实测 0.14–0.33 秒），不受影响；万一真报晚了，姿态一到即改正。
+//  原来 27.1 之前报 `.flat`，单页竖屏同样等不到开场、横屏会凭空推断一道折缝，一并改成 `withoutHinge`。
 //
 //  「姿态就是模式」（对开设计的第五条）：
 //  · 摊平：写字。成页倒计时照常。
@@ -32,7 +40,8 @@
 import SwiftUI
 
 extension View {
-    /// 合页姿态变了就告诉调用方。iOS 27.1 起由系统报（启动时就报一次）；更早的系统没有合页接口，出现时报一次 `.flat`。
+    /// 合页姿态变了就告诉调用方。iOS 27.1 起由系统报（Duo 启动时就报一次）；系统一直不报（没有合页）或更早的系统，
+    /// 报一次 `BookPosture.withoutHinge`。
     func onBookPostureChange(_ action: @escaping (BookPosture) -> Void) -> some View {
         modifier(BookPostureReader(action: action))
     }
@@ -46,12 +55,26 @@ private struct BookPostureReader: ViewModifier {
         if #available(iOS 27.1, *) {
             // 不在出现时先猜一个「摊平」：系统在启动时就会报一次真的合页状态（2026-11-18 在 Duo 模拟器上
             // 实测，启动即收到 fullyOpen）。先猜的话，在外屏启动会先当成摊平、闪一下纸再盖上封面。
+            // 也不能一直等下去：没有合页的设备永远不回调。等够 `hingeSilenceSeconds` 还没报，才认定没有合页。
             content
                 .onHingeChange { _, context in
                     report(Self.posture(of: context.hinge, previous: posture))
                 }
+                .task {
+                    do {
+                        try await Task.sleep(for: .seconds(BookFeel.hingeSilenceSeconds))
+                    } catch {
+                        return   // 视图消失了，不替它下结论
+                    }
+                    guard posture == nil else { return }
+                    #if DEBUG
+                    print("── 合页 ── \(BookFeel.hingeSilenceSeconds) 秒内系统没报合页，按没有合页的单页屏处理")
+                    #endif
+                    report(.withoutHinge)
+                }
         } else {
-            content.onAppear { if posture == nil { report(.flat) } }
+            // iOS 27.1 之前没有合页接口，也就没有 Duo：出现时直接报。
+            content.onAppear { if posture == nil { report(.withoutHinge) } }
         }
     }
 

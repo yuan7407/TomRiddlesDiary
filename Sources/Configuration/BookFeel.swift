@@ -3,7 +3,7 @@
 //  模块：Configuration（集中配置。本文件只用 Foundation）
 //
 //  文件职责：「对开」这一层的全部经验性常数——墨多久干、他读得多快、他想的时候墨点洇多大、
-//  句读后面停多久、怎样算写得快、合页多少度算合上。
+//  句读后面停多久、怎样算写得快、合页多少度算合上、等合页报姿态最多等多久（2026-12-16 加，上架就绪）。
 //
 //  ── 这些数是哪来的（必须先读）──
 //  **全部未经真机验证。** 它们是 2026-11-11 在网页原型里用鼠标书写、肉眼调出来的，
@@ -160,4 +160,11 @@ nonisolated enum BookFeel {
     /// 只拿得到角度、拿不到系统状态时，多少度算合上、多少度算摊平，以及防抖用的回差。
     /// 真机上优先用系统给的状态（`DeviceHinge.Status`），这三个数只是后备。
     static let posture = BookPostureThresholds(closedBelowDegrees: 25, flatAboveDegrees: 165, hysteresisDegrees: 6)
+    /// 等系统报合页姿态最多等多久（秒）；过了还没报，就当这台设备没有合页（`BookPosture.withoutHinge`）。
+    /// 来源：2026-12-16 在 iPhone Duo 模拟器（iOS 27.3）外屏冷启动 3 次，从第一次排版到收到 `onHingeChange`
+    /// 分别是 0.33、0.15、0.14 秒；普通 iPhone（iPhone 17 模拟器）12 秒内一次都没报（FEAT-004 实测）。
+    /// 1.5 秒约为 Duo 最慢一次的 4.5 倍，留足余量又不让单屏设备等太久。
+    /// 未经真机验证：Duo 内屏启动的延迟没测（simctl 不能开合合页），真机到手后用 DEBUG 日志里
+    /// 「── 对开 ──」与「── 合页 ──」两行的时间差再量；若真机偶尔超过它，Duo 会先当成外屏、姿态一到即改正。
+    static let hingeSilenceSeconds: Double = 1.5
 }
