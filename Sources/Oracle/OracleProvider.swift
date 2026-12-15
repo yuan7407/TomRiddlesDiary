@@ -28,6 +28,9 @@
 //  2026-12-15 文案改为 String Catalog 本地化（上架就绪）：`sentenceForReader` 跟随系统语言取中 / 英；
 //  发给模型的提示词（`userContent`）不本地化，那是给模型读的，不是给用户看的。
 //
+//  2026-12-15 `OracleFailure` 加 `.notConsented`（开场同意，上架就绪）：还没画勾同意时，这一轮一个请求都不发，
+//  纸上如实说为什么没有回应。
+//
 
 import Foundation
 
@@ -177,6 +180,11 @@ nonisolated enum OracleFailure: Error, Equatable, Sendable {
     /// 带上泄漏的那个词，因为「泄漏了」三个字对定位毫无帮助。
     case brokeCharacter(leaked: String)
 
+    /// 还没同意把日记交给模型服务读（开场同意，审核准则 5.1.2(i)）：这一轮什么都没发出去。
+    ///
+    /// 单独一种：处置是「画一个勾」，和接后端、重写、重试都不同；而且必须让用户知道他写的字没有被读。
+    case notConsented
+
     /// 给用户看的一句话。**世界观内的说法，但不掩盖「这是技术故障」这个事实。**
     var sentenceForReader: String {
         switch self {
@@ -190,6 +198,9 @@ nonisolated enum OracleFailure: Error, Equatable, Sendable {
         case .brokeCharacter:
             String(localized: "这一次的回应不像是从这本日记里来的，所以没有写上去。纸留着。",
                    comment: "页底提示：回应里漏出了模型身份，没写上去")
+        case .notConsented:
+            String(localized: "还没有同意，所以他不读。画一个勾就算同意；你写的字照样留在纸上。",
+                   comment: "页底提示：还没同意把日记交给模型服务读，这一轮什么都没发")
         }
     }
 }

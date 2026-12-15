@@ -9,6 +9,9 @@
 //  故障在模型的「退回 → 翻页 → 再装配」这条链上，所以这里驱动整个模型。
 //  坐标用 Duo 内屏实测值：951 × 669，折缝 x 455.5、宽 40，安全区右 84、下 34，页边距 53.5。
 //
+//  2026-12-15 开场同意（上架就绪）：模型都传 `memory: .consentedForTesting()`，这里测同意之后的一轮与开场白；
+//  还没同意时的行为在 `ConsentFlowTests`。
+//
 
 import PencilKit
 import XCTest
@@ -60,7 +63,7 @@ nonisolated final class SpineRoundTests: XCTestCase {
         ))
         let model = DiaryPageModel(
             recognizer: StubReader(), trigger: trigger,
-            oracle: StubOracle(text: reply ?? replyText), composer: .forSoul()
+            oracle: StubOracle(text: reply ?? replyText), composer: .forSoul(), memory: .consentedForTesting()
         )
         if outerScreen {
             // 外屏 466 × 678：页边距 37.3（短边 8%），右边再让开 84 的状态栏，下边 34。
@@ -133,7 +136,7 @@ nonisolated final class SpineRoundTests: XCTestCase {
     /// 计划 S6：外屏翻开以后他先开口——两句写在页顶，下面替你划一道线，线下是提示，全在纸上。
     @MainActor
     func testOpeningOnTheOuterScreen() async throws {
-        let model = DiaryPageModel(recognizer: StubReader(), oracle: StubOracle(text: replyText), composer: .forSoul())
+        let model = DiaryPageModel(recognizer: StubReader(), oracle: StubOracle(text: replyText), composer: .forSoul(), memory: .consentedForTesting())
         let page = PageRegion(left: 37.3, top: 37.3, width: 466 - 37.3 * 2 - 84, height: 678 - 37.3 * 2 - 34)
         model.pageAreaChanged(page)
         await model.openBook(lines: "你来了。\n怎么称呼你？", spreadHeight: 678)
@@ -154,7 +157,7 @@ nonisolated final class SpineRoundTests: XCTestCase {
             pauseMultiplier: 2, shortestWait: longestWait * 0.6, longestWait: longestWait,
             terminalPunctuationRatio: 1, hoverGrace: 0, hintFraction: 0.5
         ))
-        let model = DiaryPageModel(recognizer: StubReader(), trigger: trigger, oracle: StubOracle(text: replyText), composer: .forSoul())
+        let model = DiaryPageModel(recognizer: StubReader(), trigger: trigger, oracle: StubOracle(text: replyText), composer: .forSoul(), memory: .consentedForTesting())
         model.pageAreaChanged(PageRegion(left: 53.5, top: 53.5, width: 951 - 53.5 - 137.5, height: 669 - 53.5 - 87.5))
         model.foldChanged(spread.fold)
         model.facingColumnsChanged(ReplyComposer.facingColumns(spread: spread, safeTop: 0, safeBottom: 34, safeTrailing: 84))

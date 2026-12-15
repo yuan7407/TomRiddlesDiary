@@ -38,6 +38,10 @@
 //  2026-12-15 文案改为 String Catalog 本地化（上架就绪）：页底提示的后缀用 `String(localized:)`，
 //  `.accessibilityLabel("日记页")` 这类 SwiftUI 字面量本来就会被抽进 `Localizable.xcstrings`。
 //
+//  2026-12-15 开场同意（上架就绪，审核准则 5.1.2(i)）：开场交给模型决定写同意书还是开场白（人设读不出来时
+//  同意书照样写）；还没同意时开场提示换成「画一个勾，表示同意。」，下面放可点的隐私政策网址（`Link`），
+//  这是纸上唯一接受点按的提示。
+//
 
 import PencilKit
 import SwiftUI
@@ -125,12 +129,10 @@ struct DiaryPageView: View {
                     }
 
                     // 开场那道线下面的提示：印刷体，是系统说的话（计划 P6）。你落笔后模型会清掉它。
+                    // 还没同意时印的是「画一个勾，表示同意。」和可点的隐私政策网址（上架就绪）。
                     if let point = model.openingHintPoint {
-                        PrintedNotice(text: SoulHand.Opening.hintText, style: PaperLook.Printed.openingHint)
-                            .fixedSize()
-                            .position(x: point.x, y: point.y)
+                        openingHint(at: point)
                             .opacity(openingHintShown ? 1 : 0)
-                            .allowsHitTesting(false)
                             .task {
                                 try? await Task.sleep(for: .seconds(SoulHand.Opening.hintDelay - SoulHand.Opening.delay))
                                 withAnimation(.easeIn(duration: SoulHand.Opening.hintFade)) { openingHintShown = true }
@@ -250,10 +252,11 @@ struct DiaryPageView: View {
                 }
                 // 翻开本子他先开口（计划 P6、S6）：纸露出来才开，一次启动一次。
                 // 知道你的称呼就说「你回来了，<称呼>」，不知道就问（称呼存在记忆里，K2）。
+                // 还没同意时他先写同意书，由模型决定（上架就绪）：人设读不出来时同意书照样写，所以这里不因开场白缺失就返回。
                 .task(id: openingReady) {
-                    guard openingReady, !model.openingShown, let opening = Self.opening else { return }
+                    guard openingReady, !model.openingShown else { return }
                     let hour = Calendar.current.component(.hour, from: Date())
-                    guard let lines = opening.lines(hour: hour, name: model.memory.remembered.name) else { return }
+                    let lines = Self.opening.flatMap { $0.lines(hour: hour, name: model.memory.remembered.name) }
                     await model.openBook(lines: lines, spreadHeight: geometry.size.height)
                 }
                 .onChange(of: spread.fold, initial: true) { _, fold in
@@ -348,6 +351,44 @@ struct DiaryPageView: View {
             width: max(glyph, size.width - insets.leading - insets.trailing),
             height: max(glyph, size.height - top - insets.bottom)
         ))
+    }
+
+    /// 开场那道线下面的印刷体提示（计划 P6）。
+    ///
+    /// 还没同意时（上架就绪，审核准则 5.1.2(i)）：「画一个勾，表示同意。」，下面是可点的隐私政策网址——
+    /// 同意书里说「隐私政策印在下面」，指的就是这一行。只有这个链接接受点按，其余提示不挡笔。
+    /// 网址很长，按提示所在那一页的宽度换行（对开时不越过折缝），不会印出屏幕。
+    @ViewBuilder
+    private func openingHint(at point: Point2D) -> some View {
+        if model.needsSharingConsent {
+            let url = ConsentSettings.privacyPolicyURL()
+            VStack {
+                PrintedNotice(text: ConsentSettings.hint, style: PaperLook.Printed.openingHint)
+                    .allowsHitTesting(false)
+                Link(destination: url) {
+                    PrintedNotice(text: ConsentSettings.privacyPolicyLabel + url.absoluteString, style: PaperLook.Printed.openingHint)
+                }
+            }
+            .frame(width: consentHintWidth(around: point))
+            .fixedSize(horizontal: false, vertical: true)
+            .position(x: point.x, y: point.y)
+        } else {
+            PrintedNotice(text: SoulHand.Opening.hintText, style: PaperLook.Printed.openingHint)
+                .fixedSize()
+                .position(x: point.x, y: point.y)
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// 同意提示能占多宽：以提示中点为中心，不越过它所在那一页的可书写区域（有折缝时不越过折缝）。
+    /// 页面尺寸还不知道时返回 nil（不限宽）。
+    private func consentHintWidth(around point: Point2D) -> CGFloat? {
+        guard let area = model.writableArea else { return nil }
+        var left = area.left, right = area.right
+        if let fold = model.fold {
+            if point.x >= fold.right { left = max(left, fold.right) } else { right = min(right, fold.left) }
+        }
+        return CGFloat(max(0, 2 * min(point.x - left, right - point.x)))   // 2 ×：中点到较近一边的距离是半宽
     }
 
     /// 魂接不上时纸上说什么（决策 13：只做诚实硬提示，不做假对话）。

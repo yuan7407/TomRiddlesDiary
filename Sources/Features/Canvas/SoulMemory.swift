@@ -11,6 +11,10 @@
 //
 //  用户 2026-11-18 定：记忆默认开着，不做开关、不做遗忘按钮（先测试）。
 //
+//  2026-12-15 加同意记录的读写（上架就绪，审核准则 5.1.2(i)）：画勾同意、撤回同意都立刻存进加密文件。
+//  读坏了（`writingBlocked`）时照旧不写：这一次运行里同意有效，下次启动会再问一次——如实，不兜底
+//  （纸上已经印着记忆出了问题的那句话）。
+//
 
 import Foundation
 
@@ -62,6 +66,25 @@ final class SoulMemory {
             memory.problem = .unwritable("找不到存放记忆的目录：\(type(of: error))")
             return memory
         }
+    }
+
+    // MARK: 同意把日记交给模型服务读（上架就绪）
+
+    /// 用户同意了吗。false 时 `DiaryPageModel` 一个请求都不发。
+    var hasSharingConsent: Bool { remembered.sharingConsent != nil }
+    /// 哪一刻同意的。nil = 还没同意或已撤回。
+    var sharingConsentedAt: Date? { remembered.sharingConsent?.agreedAt }
+
+    /// 用户在纸上画了勾：记下同意，立刻存。
+    func grantSharingConsent(at date: Date) {
+        remembered.grantSharingConsent(at: date)
+        persist()
+    }
+
+    /// 撤回同意，立刻存。下一轮起不再发任何请求，下次启动重新写同意书。
+    func revokeSharingConsent() {
+        remembered.revokeSharingConsent()
+        persist()
     }
 
     /// 记下一轮，顺便记下这一句里说出的称呼。

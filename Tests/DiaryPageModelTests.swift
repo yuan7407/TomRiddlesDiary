@@ -17,6 +17,9 @@
 //  （`HandwritingRecognizerTests` 已确认），而这里断言的是阶段有没有走到，
 //  不是认出了什么。为此造一个替身反而会让测试离真实链路更远。
 //
+//  2026-12-15 开场同意（上架就绪）：测成页与轮次的工厂传 `memory: .consentedForTesting()`。没同意时成页走
+//  「只看是不是勾」那条路（不喝字、印 `.notConsented`），会让这里关于轮次与阶段的断言失去原意；那条路在 `ConsentFlowTests`。
+//
 
 import Foundation
 import PencilKit
@@ -53,7 +56,7 @@ nonisolated final class DiaryPageModelTests: XCTestCase {
     /// 让魂参与进来只会让断言被 provider 的行为影响。
     @MainActor
     private func makeModel() -> DiaryPageModel {
-        DiaryPageModel(trigger: fastTrigger, oracle: nil)
+        DiaryPageModel(trigger: fastTrigger, oracle: nil, memory: .consentedForTesting())
     }
 
     /// 造一笔。落笔时刻显式传入，这样「哪一笔属于哪一轮」可以精确断言。

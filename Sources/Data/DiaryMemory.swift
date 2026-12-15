@@ -12,6 +12,10 @@
 //  为什么要压而不是一直攒：每一轮都要把记得的东西发给模型，攒得越多请求越慢越贵，
 //  而且模型面对一长串旧对话反而抓不住重点。压的规则见 `InteractionSettings.Memory`。
 //
+//  2026-12-15 加了第四样：同意把日记交给模型服务读的记录（`sharingConsent`，上架就绪，审核准则 5.1.2(i)）。
+//  放在这里是因为用户要求同意状态存进现有加密存储；Optional，旧文件没有这个键时读出来是 nil（还没同意）。
+//  改它的两个方法放在文件末尾的扩展里：字段是 `private(set)`，只有同一个文件里的扩展能改。
+//
 
 import Foundation
 
@@ -22,6 +26,9 @@ nonisolated struct DiaryMemory: Codable, Equatable, Sendable {
     private(set) var summary: String?
     /// 还没被压进去的对话，旧的在前。
     private(set) var turns: [OracleTurn] = []
+    /// 用户同意把日记交给模型服务读的记录（见 `SharingConsent`）。nil = 还没同意或已撤回：一个请求都不发。
+    /// Optional 让合成的 Codable 在旧文件缺这个键时解码成 nil。
+    private(set) var sharingConsent: SharingConsent?
 
     /// 记下一轮对话。模型这一轮如果读出了称呼，也一起记下（太长的不收，见 `nameMaxCharacters`）。
     mutating func record(_ turn: OracleTurn, name newName: String?) {
@@ -45,5 +52,18 @@ nonisolated struct DiaryMemory: Codable, Equatable, Sendable {
         precondition(count <= turns.count, "压掉的轮数比现有的还多：\(count) > \(turns.count)")
         turns.removeFirst(count)
         summary = newSummary
+    }
+}
+
+// MARK: 同意把日记交给模型服务读（上架就绪，审核准则 5.1.2(i)）
+nonisolated extension DiaryMemory {
+    /// 用户在纸上画了勾：记下同意的时刻。
+    mutating func grantSharingConsent(at date: Date) {
+        sharingConsent = SharingConsent(agreedAt: date)
+    }
+
+    /// 撤回同意：从下一轮起一个请求都不发，下次翻开本子重新问。
+    mutating func revokeSharingConsent() {
+        sharingConsent = nil
     }
 }

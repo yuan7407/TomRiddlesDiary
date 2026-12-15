@@ -16,6 +16,8 @@
 //  ② 编进包的结果：en.lproj 与 zh-Hans.lproj 里每个键都查得到。
 //  ③ 抽查真实 API：每种失败、每种记忆报错都有一句非空且各不相同的话。
 //
+//  2026-12-15 开场同意（上架就绪）：失败种类多了 `.notConsented`，加进「每种失败各有一句」的抽查。
+//
 import Foundation
 @testable import TomRiddlesDiary
 import XCTest
@@ -105,6 +107,7 @@ nonisolated final class LocalizationCatalogTests: XCTestCase {
             .nothingToSay,
             .couldNotReach(detail: "x"),
             .brokeCharacter(leaked: "x"),
+            .notConsented,
         ].map(\.sentenceForReader)
         XCTAssertFalse(sentences.contains { $0.isEmpty })
         XCTAssertEqual(Set(sentences).count, sentences.count, "每种失败要有自己的一句话")
