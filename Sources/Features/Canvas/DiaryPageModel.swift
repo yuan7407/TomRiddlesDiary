@@ -792,7 +792,7 @@ final class DiaryPageModel {
         }
 
         // 他读到了什么、这句话的分量、要不要关照（R3 七行回答）。读到的那句印在他那页的页脚（P9）。
-        heard = spoken.heard
+        heard = spoken.heardOnPage
         needsCare = spoken.needsCare
         // 开场白只告诉他一次：这一轮已经带过了。
         openingSaid = nil
@@ -808,7 +808,9 @@ final class DiaryPageModel {
         }
         // 等回应时撤回了同意：这段回应已经收到、写在纸上和记在本机都不再往外发东西，照旧；
         // 压记忆是一个新请求，由 `SoulMemory.foldIfNeeded` 自己看同意，撤回后不发。
-        if let you = spoken.heard {
+        // K9（2026-12-15）：画的那一轮记成「（画了：…）」，他下一轮接得上你画的东西；「看不清」那一轮不记——
+        // 那不是你写的话，记了以后每一轮都会当成「他写：看不清」发出去。取舍见 `HeardOnPage` 文件头。
+        if let you = spoken.heardOnPage?.forMemory {
             memory.record(OracleTurn(you: you, him: spoken.text), name: spoken.name)
             Task { [memory] in await memory.foldIfNeeded(using: oracle) }
         }
@@ -822,8 +824,8 @@ final class DiaryPageModel {
     /// 这一次翻开时他写在纸上的话。翻开后第一次问他时带上，让他知道自己已经开过口；带过就清掉。
     private var openingSaid: String?
 
-    /// 他认出你这一轮写的是什么（七行回答的「读到」）。新的一轮成页时清掉。
-    private(set) var heard: String?
+    /// 他认出你这一轮写的是什么（七行回答的「读到」，分成字 / 画 / 看不清，R4）。新的一轮成页时清掉。
+    private(set) var heard: HeardOnPage?
     /// 他觉得你需要真人的帮助（「关照：是」）。界面在纸外弹出求助条；你点「知道了」就收起。
     private(set) var needsCare = false
 
