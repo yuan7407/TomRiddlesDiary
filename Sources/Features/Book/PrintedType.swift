@@ -147,8 +147,9 @@ struct PrintedNotice: View {
 
 /// 他那页页脚的「他读到的是：「…」」（计划 R3/P9，原型 drawPresent 里的那一行）。
 /// 他写在哪一页，就印在哪一页：看他那段字的中心在折缝哪一边。
+/// R4（2026-12-15）：你画的是画时印「他看到你画了：…」，不再把画当成字印「他读到的是：「看不清」」。
 struct HeardLine: View {
-    let heard: String
+    let heard: HeardOnPage
     let replyBox: PageRegion
     let spread: SpreadGeometry
     let safeBottom: Double
@@ -157,16 +158,29 @@ struct HeardLine: View {
         Canvas { context, size in
             let p = PaperLook.Printed.self
             let unit = PaperLook.pointsPerPrototypeUnit
-            let shown = heard.count > p.heardMaxCharacters ? String(heard.prefix(p.heardMaxCharacters)) + "…" : heard
             let onLeading: Bool
             if let fold = spread.fold { onLeading = replyBox.left + replyBox.width / 2 < fold.left + fold.width / 2 } else { onLeading = true }
             let x = onLeading || spread.fold == nil
                 ? p.outerMargin * unit
                 : (spread.fold?.right ?? 0) + p.heardInsetFromFold * unit
             let baseline = size.height - safeBottom - p.heardBaselineFromBottom * unit
-            PrintedType.draw("他读到的是：「\(shown)」", style: p.heard, x: x, baseline: baseline, anchor: .leading, in: &context)
+            PrintedType.draw(Self.text(for: heard), style: p.heard, x: x, baseline: baseline, anchor: .leading, in: &context)
         }
         .allowsHitTesting(false)
+    }
+
+    /// 印出来的那一行字。字和「看不清」照旧加引号；画的描述不加（那是他的话，不是你写的原文）。
+    /// 两种都按同一个上限截断：模型偶尔不守「十个字以内」，页脚一行放不下。
+    static func text(for heard: HeardOnPage) -> String {
+        let p = PaperLook.Printed.self
+        func clipped(_ text: String) -> String {
+            text.count > p.heardMaxCharacters ? String(text.prefix(p.heardMaxCharacters)) + "…" : text
+        }
+        return switch heard {
+        case .words(let text): p.heardWordsPrefix + "「\(clipped(text))」"
+        case .illegible: p.heardWordsPrefix + "「\(clipped(HeardOnPage.illegibleWord))」"
+        case .drawing(let description): p.heardDrawingPrefix + clipped(description)
+        }
     }
 }
 

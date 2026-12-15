@@ -66,8 +66,16 @@ nonisolated enum OracleAssembly {
         report("用真的魂：\(endpoint.descriptionWithoutKey)，人设「\(persona.displayName)」")
         return ChatCompletionsOracle(
             endpoint: endpoint,
-            systemPrompt: SoulSystemPrompt.compose(persona)
+            systemPrompt: systemPrompt(for: persona)
         )
+    }
+
+    /// 这个构建发给模型的 system prompt。现在就是 `SoulSystemPrompt.compose(persona)`。
+    ///
+    /// 抽成一处（2026-12-15，R4）：真实 provider 实测（`LiveOracleProbeTests`）要和 App 用同一份 prompt，
+    /// 否则实测测的不是 App 实际发的东西；以后追加的提示段（主题、小画）也只在这里拼。
+    static func systemPrompt(for persona: SoulPersona) -> String {
+        SoulSystemPrompt.compose(persona)
     }
 
     /// 打包的人设。开场白（P6）也要用，所以单独给出；读不出来返回 nil 并打日志。

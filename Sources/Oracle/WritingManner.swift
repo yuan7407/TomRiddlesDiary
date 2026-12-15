@@ -12,6 +12,11 @@
 //  所以写了字的轮次不再发这一行；没写字（一个点、一道线、一个圈、一团乱划）时才发——那时纸上没有话，
 //  他只能回应你这个动作，这正是手写才有的东西。
 //
+//  2026-12-15（R4）：判别逻辑不改。用户画的一团云加十几道雨线（约 17 笔）在这里判成 `.writing`，
+//  这是对的——`.writing` 只表示「不是点 / 线 / 圈 / 乱划」，不表示「写的是字」。是字还是画由模型看图定
+//  （`SoulSystemPrompt.readingProtocol`，`HeardOnPage`）。本地不去分：汉字本身常十几笔、转角也多，
+//  按笔数或转角硬分会把多笔汉字判成画，反过来让他评论「你画了个…」，比认不出画更糟。
+//
 //  发出去的是什么（隐私）：只有「形状」这一个结论。不发坐标、不发时间、不发笔迹（笔迹图另由 R3 发）。
 //
 //  形状判别里的几个数（转了多少弧度算乱划、首尾相距多近算一个圈）是判别算法本身的常数，
@@ -36,6 +41,8 @@ nonisolated struct WritingMannerThresholds: Equatable, Sendable {
 }
 
 nonisolated struct WritingManner: Equatable, Sendable {
+    /// 这一轮下笔的形状。前四种是「没写字」的动作；`.writing` 只表示不是那四种——
+    /// 可能是字，也可能是画（R4），本地分不出，交给模型看图（理由见文件头）。
     enum Shape: Equatable, Sendable { case tap, line, loop, scribble, writing }
 
     let shape: Shape
