@@ -1,7 +1,8 @@
 //
 //  ConversationArchiveTests.swift
 //  测试目标：冥想盆的对话历史（计划 Q1，2026-12-15，决策 98）——怎么分组、怎么加密存、跨启动还在、坏了不覆盖、
-//  和记忆压缩互不影响；模型每轮给的「主题」怎么解析；每一轮怎么写进历史、历史不外发。
+//  和记忆压缩互不影响；模型每轮给的「主题」怎么解析；每一轮怎么写进历史、历史不外发；
+//  没写上纸的回应不进历史（2026-12-16 加）。
 //
 //  为什么测这些：历史出错的后果用户当场看不见（悄悄少了几轮、悄悄覆盖了旧历史、悄悄发给了模型），
 //  所以每条规则都要机器守着。
@@ -197,5 +198,23 @@ nonisolated final class ConversationArchiveTests: XCTestCase {
         await PageModelFixtures.waitUntil("他开始写", timeout: 10) { model.phase == .replying }
         XCTAssertTrue(model.memory.remembered.turns.isEmpty)
         XCTAssertEqual(model.archive.archive.turns.map(\.kind), [.unclear])
+    }
+
+    /// 回应没上纸（排不下、翻到新一页也排不下），历史里就不记这一轮（2026-12-16 converge 评审）：
+    /// 纸上印的是「魂这次没能回应」，冥想盆里不能多出一条「他回了」。
+    @MainActor
+    func testReplyThatNeverReachedThePageIsNotArchived() async {
+        let model = DiaryPageModel(recognizer: PageModelFixtures.StubReader(text: "今天写了一点东西。"), trigger: PageModelFixtures.fastTrigger,
+                                   oracle: RecordingOracle(OracleReply(text: String(repeating: "我看见你写的每一个字。", count: 20),
+                                                                       heard: "今天写了一点东西。", topic: "日常")))
+        // 小到任何回应都放不下（同 `DiaryBookTests.testAnImpossiblyLongReplyDoesNotTurnPagesForever`）。
+        model.pageAreaChanged(PageRegion(left: 0, top: 0, width: 200, height: 60))
+        model.strokeFinished(PageModelFixtures.makeDrawing())
+        await PageModelFixtures.waitUntil("如实报没能回应", timeout: 10) {
+            if case .soulSilent = model.phase { return true }
+            return false
+        }
+        XCTAssertNil(model.reply)
+        XCTAssertTrue(model.archive.archive.turns.isEmpty, "纸上没写出来的回应进了对话历史")
     }
 }

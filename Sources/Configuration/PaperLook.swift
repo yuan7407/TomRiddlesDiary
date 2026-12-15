@@ -147,8 +147,10 @@ nonisolated enum PaperLook {
         static let heardMaxCharacters = 20
         /// 页脚那一行的两种开头（R4，2026-12-15）：他读到的是字，或他看到你画了画。
         /// 字的那种照原型「他读到的是：「…」」；画的那种是 App 自己的写法，原型里没有（原型只读字），待用户看真机定。
-        static let heardWordsPrefix = "他读到的是："
-        static let heardDrawingPrefix = "他看到你画了："
+        /// 走 `String(localized:)`（2026-12-16 converge 评审）：这两行是本分支新加 / 改过的页脚，按「只用 String Catalog 的键」
+        /// 做成本地化键，键就是中文原文；String Catalog 建好前显示不变。纸上其余印刷体仍是中文字面量（见 MEMORY 风险「本地化」）。
+        static var heardWordsPrefix: String { String(localized: "他读到的是：") }
+        static var heardDrawingPrefix: String { String(localized: "他看到你画了：") }
 
         /// 页眉、页码离纸边多远（原型单位）。离书口 46；日期基线离上边 44；页码基线离下边 30。
         static let outerMargin: Double = 46

@@ -1,7 +1,7 @@
 //
 //  PensievePreviewTests.swift
 //  测试目标：把冥想盆真的渲染成图（计划 Q2–Q4，2026-12-15）：图标、吸入动画四个关键帧、翻看对开、外屏一页、
-//  语言与删除那一页、按住确认到一半。断言图上有墨（或吸到底时银雾铺满）；设了 `PREVIEW_DIR` 就把 PNG 写进去给用户看。
+//  语言与删除那一页、按住确认到一半、按住区只罩住「全部删掉」那几个字（2026-12-16 加，见 `PensieveEraseConfirm` 文件头）。断言图上有墨（或吸到底时银雾铺满）；设了 `PREVIEW_DIR` 就把 PNG 写进去给用户看。
 //
 //  这条测试测得到：给定的那一帧真的画出了东西、银雾真的铺满。测不到：动画会不会动、手指点不点得中——
 //  那两件只能在模拟器和真机上看（同 `ReplayRenderTests` 文件头说的边界）。
@@ -191,5 +191,21 @@ nonisolated final class PensievePreviewTests: XCTestCase {
                               name: nil)
         XCTAssertGreaterThan(half.dark, 300, "「全部删掉」没有写出来")
         XCTAssertGreaterThan(half.dark, none.dark, "按住到一半，墨线应该长出来")
+    }
+
+    /// 按住区只有「全部删掉」那块字（converge 评审 blocker，2026-12-16）：把按住区染色、和不染色的同一页逐像素比，
+    /// 变了的像素就是手势挂着的那块。它必须有、而且只占页面一小块——原先挂在整页上时，按住「不删了」也会删。
+    /// 染色图写成 D-pensieve-erase-hold-area.png，人眼核对它只罩住那几个字、不碰说明文字和「不删了」。
+    @MainActor
+    func testEraseHoldAreaIsOnlyTheWord() throws {
+        let size = CGSize(width: 951, height: 669)
+        let plain = try render(PensieveEraseSheet(spread: inner, area: innerColumns[1], progress: 0), size: size, name: nil)
+        let tinted = try render(PensieveEraseSheet(spread: inner, area: innerColumns[1], progress: 0, holdAreaTint: .black.opacity(0.3)),
+                                size: size, name: "D-pensieve-erase-hold-area.png")
+        let changed = zip(plain.gray, tinted.gray).count { $0 != $1 }
+        let share = Double(changed) / Double(max(1, plain.gray.count))
+        XCTAssertGreaterThan(changed, 0, "按住区没有画出来：手势没挂上")
+        // 10% 的线：挂在整页上是 100%，挂在右边那一整栏上也有三成多；四个标题字加余量远小于它。
+        XCTAssertLessThan(share, 0.1, "按住区占了 \(Int(share * 100))% 的页面，不只是那几个字")
     }
 }

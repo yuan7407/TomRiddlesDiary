@@ -10,7 +10,7 @@
 //  再在 Duo 真机上点开、关回、翻几页，太大太小、太快太慢就在这里改。
 //
 //  文案一律 `String(localized:)`，键就是中文原文（Xcode 默认的抽取约定）。String Catalog 归 `feature/launch-readiness`，
-//  本文件不建 `.xcstrings`；它建好后这些键会被自动收进去。
+//  本文件不建 `.xcstrings`；它建好后这些字面量键会被自动收进去（主题标题也逐个写成字面量，见 `title(forTopic:)`）。
 //  例外：`topics` 是发给模型的协议字符串（模型从这张中文清单里选一个写回来），不本地化；显示时再按键查译文。
 //
 import Foundation
@@ -26,8 +26,24 @@ nonisolated enum PensieveLook {
     static let fallbackTopic = "其他"
 
     /// 主题在翻看页上的标题（按键查译文；没有译文就是中文原文）。
+    ///
+    /// 逐个写成字面量（2026-12-16 converge 评审）：Xcode 只把 `String(localized:)` 里的**字面量**抽进 String Catalog，
+    /// 原先用 `String.LocalizationValue(topic)` 拼运行时的键，这 9 个键永远不会被收进去。
+    /// 改 `topics` 时这里要同步加一行，不然新主题的键抽不进 String Catalog（显示仍是中文原文，不会出错）。
     static func title(forTopic topic: String) -> String {
-        String(localized: String.LocalizationValue(topic))
+        switch topic {
+        case "日常": String(localized: "日常")
+        case "心情": String(localized: "心情")
+        case "身边的人": String(localized: "身边的人")
+        case "学习与工作": String(localized: "学习与工作")
+        case "身体与睡眠": String(localized: "身体与睡眠")
+        case "天气": String(localized: "天气")
+        case "愿望与打算": String(localized: "愿望与打算")
+        case "这本日记": String(localized: "这本日记")
+        case "其他": String(localized: "其他")
+        // 清单外的词不会走到这里（`ConversationArchive.sections` 把它们归进「其他」）；万一走到，原样显示，不编译文。
+        default: topic
+        }
     }
 
     // MARK: 左下角的按钮（决策 96：「纸上零按钮」的用户例外）
