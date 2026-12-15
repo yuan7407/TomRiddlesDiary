@@ -2,7 +2,7 @@
 
 iPhone Duo（折叠屏）上的手写式 AI 对话日记本（汤姆里德尔日记本）。打开就是一本摊开的对开日记。用户用手指或笔在纸上手写，一个「会回应的日记之魂」用**文字**回应，且这些文字必须以**逐笔生长的手绘笔触**写出来，像有人正在纸上写字。
 
-> 私有个人项目，IP 引用是有意为之（决策 73）。开发规则见 [`AGENTS.md`](./AGENTS.md)，当前状态与决策见 [`MEMORY.md`](./MEMORY.md)。bundle ID 仍是 Xcode 占位值。
+> 私有个人项目，IP 引用是有意为之（决策 73）。开发规则见 [`AGENTS.md`](./AGENTS.md)，当前状态与决策见 [`MEMORY.md`](./MEMORY.md)。bundle ID `com.yuan7407.tomriddlesdiary`（决策 92）。
 
 ## 核心分工
 
@@ -47,6 +47,7 @@ Sources/                  App 源码
   Resources/Fonts/         印刷体（思源宋体子集）+ 名牌字体（IM Fell 子集），各附 OFL 授权
 Tests/                    XCTest（与 Sources 同级，不打进 App）
 C1-response-quality-set.md 模型评测集（11 段样张 + 参考答案 + 各家实测）。是**数据不是文档**
+docs/                     隐私政策（privacy-policy.md 中文、privacy-policy.en.md 英文；托管网址待定）
 Config/                   Secrets.xcconfig（你的 key，一行，已 gitignore）+ Info.plist（接线用，不用碰）
 scripts/                  repo_check.sh（提交前检查）、check_oracle_key.sh（验 key）
 ```
@@ -63,7 +64,8 @@ scripts/                  repo_check.sh（提交前检查）、check_oracle_key.
 | 对开积木 | ⚙️ 合页姿态、折缝、墨被抽走、读的时候的湿痕、触感都已写好有测试，**但首屏还没用它们**；合页姿态目前只在 DEBUG 里打日志 |
 | 手写识别 | ⚙️ 英文在模拟器可用；模拟器缺中文模型。中文在 iPad 真机上用系统 Scribble 验证过准确，`PKStrokeRecognizer` 在 Duo 真机上待验 |
 | 手感数值 | ⚙️ 结构都修完了，**数值没有真人笔迹依据**（A10 量尺已就位） |
-| 存储 / 删除数据 / 安全后端 | ❌ 关掉 App 所有页都没了；没有删除数据入口；key 只在本地 Debug 构建里，分发前必须走后端（G 组） |
+| 存储 / 删除数据 / 安全后端 | ⚙ 他的记忆加密存在手机上（K3）；纸上的页关掉 App 就没了；删除入口由冥想盆做；key 只在本地 Debug 构建里，分发前必须走后端（G 组） |
+| 上架就绪（L 组） | ⚙ 2026-12-15：bundle ID、显示名、加密申报、隐私清单、中英本地化、开场同意（画勾）、通知提醒、求助条按地区、图标、隐私政策草稿都已做；普通 iPhone 上同意书不出现（见 L7），待用户确认项见 MEMORY「待用户决定」第 6 条 |
 
 ## 运行与验证
 
@@ -88,7 +90,7 @@ xcodebuild -project TomRiddlesDiary.xcodeproj -scheme TomRiddlesDiary \
 bash scripts/repo_check.sh
 ```
 
-预期 `445 tests, 0 failures` 与 `✓ 检查通过`（`PersonaLiveEvalTests` 默认跳过；要拿真模型测人设，在 xcodebuild 前加 `TEST_RUNNER_TOM_LIVE_EVAL=1`，会联网花钱）。
+预期 `N tests, 0 failures`（iPhone Duo 与 iPhone 17 模拟器都是这个数，N 见下）与 `✓ 检查通过`（`PersonaLiveEvalTests` 默认跳过；要拿真模型测人设，在 xcodebuild 前加 `TEST_RUNNER_TOM_LIVE_EVAL=1`，会联网花钱）。
 
 模拟器能跑不等于体验通过：手感、书写节奏、触感、毫米换算和中文识别都必须 Duo 真机主观评审。
 
@@ -222,6 +224,21 @@ bash scripts/repo_check.sh
 | H12（恢复被误删的 SoulPersonaTests） | ✅ 2026-11-16。`d7b8f70` 删 IP 门禁时误删了全部测试；以 `1c25cd2` 为底恢复，作废的 `debugOnly` 断言不恢复，并删掉没人用的 `fileMissing` |
 | H8 | ✅ 删除陈旧分支 `chore/pre-development-readiness`（2026-08-27，本地与远端；删除前已确认它是 `main` 的祖先，不丢提交） |
 
+### L 上架准备（2026-12-15，决策 92；排除中国大陆区）
+| 编号 | 内容 |
+|---|---|
+| L1（bundle ID） | ✅ `com.yuan7407.tomriddlesdiary`（测试 target 加 `.tests`）。在开发者后台注册时若被占用再换；改了之后手机上原来的开发版会变成另一个 App，旧记忆不会迁过来 |
+| L2（图标） | ✅ 方案 A：外屏同款皮面 + 右侧两只黄铜护角 + 烫金「？」，1024×1024 不透明 PNG（单张 PNG 在 Xcode 27.3 仍受支持；本机命令行没有 Icon Composer 流程）。另两个方案（B 书口金光、C 纸上墨迹「？」）在运行目录 previews，待用户挑 |
+| L3（显示名） | ✅ Tom Riddle's Diary；简体中文系统下「汤姆·里德尔的日记」（`InfoPlist.xcstrings`） |
+| L4（同意界面） | ✅ 「？」手写同意书，画勾才读，勾按形状本地识别，同意存进加密记忆、可撤回（入口在冥想盆）；同意前一个请求都不发 |
+| L5（隐私政策） | ✅ 已起草 `docs/privacy-policy.md` / `.en.md`，逐条对照代码。托管网址、DeepSeek 隐私政策链接、联系方式待定 |
+| L6（加密申报） | ✅ `ITSAppUsesNonExemptEncryption = NO`（只有 HTTPS 与系统 CryptoKit，依据 Apple「Complying with Encryption Export Regulations」）。**待用户确认**：文档写的是「通常豁免」、没点名本地 CryptoKit 加密；年终自我分类报告是否适用未核实 |
+| L7（普通 iPhone 实测） | ⚙ iPhone 17 模拟器全量测试通过、截图已做。**发现问题**：没有合页的 iPhone 不报合页姿态，开场一直等不到，同意书不出现（竖屏先是封面，滑开后是空白纸）。待修 |
+| L8（合进 main） | 未做，等三个并行运行都合进 `feature/duikai-merge-and-duo` 后另做 |
+| L9（通知提醒） | ✅ 画勾同意时申请一次系统通知权限；一天没写在本机提醒一次（每写一轮往后推 24 小时）；拒绝了不再问 |
+| L10（求助条按地区） | ✅ 美、加、英、澳、日、港、台、新（以及保留的大陆）显示当地号码，来源链接写在 `Configuration/CrisisLines.swift`；其余地区显示不含号码的通用说明。发布前与每个大版本前重新打开来源核对 |
+| L11（本地化） | ✅ 界面文案中英两套（`Localizable.xcstrings`），默认跟随系统语言，开发语言 en。魂的回应由模型按你的语言写；页眉日期页码仍是中文数字；繁体中文系统显示英文 |
+
 ### M 迁到 iPhone Duo（对开）
 
 | 编号 | 内容 |
@@ -246,7 +263,7 @@ bash scripts/repo_check.sh
 | P6（他先开口） | ✅ 2026-11-17（墨从折缝渗出留给 P5；线比原型略粗、起伏略大，待调）。翻开时墨从折缝渗出，他按时间问候；第一次问怎么称呼；再来时说「你回来了」。2026-11-19 按用户要求取消那道线，提示改成「在任何地方，用手指或笔，跟「？」对话」，他一开始不报名字（决策 89） |
 | P7（姿态就是模式） | ✅ 2026-11-19（待真机看）。摊平写；**合上是句号**：还在等你写完的那一轮立刻交出去，他按你写字时那张对开排、在合着的本子里接着写；**半合是翻看**：停笔不成页，左右划翻旧页（整张对开绕书脊转过去），旧页只剩压痕（你的字、他的字、印痕），回到摊平从头等；**墨没干就合上**，他还湿着的笔画按书脊对称印到对页（下一轮随这张对开收进旧页）；外屏是封面（S 组）。旧页只在内存里，跨启动属 P11 |
 | P8（纸记得） | 长按不动把纸捂热，下面的旧字显出来；把手机斜过来（CoreMotion），整页压痕被斜光照亮 |
-| P9（系统层与模型） | 模型按四行回：读到 / 语气 / 回应 / 关照；回应 12–30 字；带最近五轮；印出「他读到的是：「…」」；关照为「是」时在纸外弹出普通系统求助条（12356 / 120）；扉页 = 藏书票 + 凡例 + 隐私说明 + 删除全部日记 |
+| P9（系统层与模型） | 模型按四行回：读到 / 语气 / 回应 / 关照；回应 12–30 字；带最近五轮；印出「他读到的是：「…」」；关照为「是」时在纸外弹出普通系统求助条（按系统「地区」显示当地号码，见 L10）；扉页 = 藏书票 + 凡例 + 隐私说明 + 删除全部日记 |
 | P10（触感） | ✅ 2026-11-19（待真机感受）。他一开始写，手上就有一笔一笔的触感（`WritingHaptics` + `HapticScore`），被打断、沉下去时停；合着本子他接着写时也有；封面翻开、合上落定各一下重的 |
 | P11（落盘） | 旧页要跨启动保留，属 I1 端侧加密 |
 
