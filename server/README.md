@@ -52,7 +52,9 @@ server/
 - **attest 的 clientDataHash = SHA256(challenge 字符串的 UTF-8 字节)**。App 调 `attestKey(_:clientDataHash:)` 时传这个值。（Apple 样例对象当时传的是 challenge 原文，所以单元测试里用原文校验样例；`verifyAttestation` 因此接受调用方给的 clientDataHash，见 `src/attest/attestation.ts` 文件头。）
 - **chat 的 assertion 签的是整个请求体的原始字节**（`generateAssertion` 的 clientDataHash = SHA256(请求体字节)）。服务端对收到的原始字节验签，验过才 JSON 解析、消费里面的 challenge。
 
-`/v1/chat` 的处理顺序：体积 → 证明（有 assertion 头：查 key → 验签、RP ID、counter 必须大于已存值 → 解析体 → 消费 challenge → 存新 counter；没有 assertion 头：放行开着且 Install-Id 是合法 UUID → 解析体 → 消费 challenge → 放行全局日上限；都不满足 → 401 `attestation_required`）→ 校验 chat 形状 → 设备日上限 → 转发。**带了 assertion 但验不过，一律 401，放行开关不会把失败的证明降级成放行。**
+客户端还依赖一条顺序：`/v1/attest` **先看 Team ID、再看请求体**。客户端在生成 key、请 Apple 证明之前，先发一个空体 `{}` 探测：Team ID 没填回 `503 attest_not_configured`（客户端改带 Install-Id，不去找 Apple），填了回 `400 bad_request`（客户端继续做真正的 attest）。`test/app.test.ts` 锁住了这两种回应。
+
+`/v1/chat` 的处理顺序：体积 → 证明（有 assertion 头：查 key → 验签、RP ID、counter 必须大于已存值 → 解析体 → 消费 challenge → 存新 counter；没有 assertion 头：放行开着且 Install-Id 是合法 UUID → 解析体 → 消费 challenge；都不满足 → 401 `attestation_required`）→ 校验 chat 形状 → 设备日上限 →（只放行的请求）放行全体日上限 → 转发。全体日上限放在最后扣，形状不对（400）和本设备已超限（429）的请求不消耗大家共用的额度。**带了 assertion 但验不过，一律 401，放行开关不会把失败的证明降级成放行。**
 
 转发给 DeepSeek 的体只由服务端拼：`model` 用服务端配置（客户端的丢掉）；`messages` 只收 `system`/`user`，内容只收字符串、`{type:"text"}`、`{type:"image_url", image_url:{url:"data:image/png;base64,..."}}`（只收 data: 地址）；`temperature` 夹到 [0, 1.5]；`max_tokens` 取 min(客户端值, 300)；固定 `stream:false`、`thinking:{type:"disabled"}`。上游非 200 → 我们回 502 只带状态码，不带上游响应体。
 
@@ -71,7 +73,7 @@ server/
 |---|---|---|
 | `dailyRequestsPerDevice` | 80 次/设备/UTC 日 | 未经测量：一天 30 轮 × 每轮最多 2 次 + 20 次记忆压缩 |
 | `bypassDailyTotal` | 300 次/UTC 日 | 未经测量：放行模式下所有设备合计；也是放行被盗用时的最坏日损失上限 |
-| `bypassMaxDays` | 14 天 | 放行截止时间离现在超过它就当配置错误、按关闭处理 |
+| `bypassMaxDays` | 14 天 | 放行截止时间离**这一版构建**超过它就当配置错误、按关闭处理 |
 | `challengeTtlSeconds` | 300 秒 | 未经测量 |
 | `maxOutstandingChallenges` | 10000 个 | 未经测量：防刷 /v1/challenge |
 | `maxBodyBytes` | 4 MiB | 未经测量：一轮笔迹 PNG 的 base64 + 文字 |
@@ -96,17 +98,17 @@ server/
 
 **用途**：Team ID 还没下来时，App Attest 没法配置，Release 包就说不了话。这个开关让 TestFlight 内部测试的几天里，没有 attest 的请求也能用。
 
-**用法**：填一个 ISO 8601 UTC 时间（必须带 `Z`，如 `2026-12-22T00:00:00Z`）。现在早于它、且离现在不超过 14 天才算开着；过了时间自动关。写错格式、已过期、超过 14 天都按**关闭**处理，并在启动日志里写明原因。
+**用法**：填一个 ISO 8601 UTC 时间（必须带 `Z`，如 `2026-12-22T00:00:00Z`）。现在早于它、且离**这一版的构建时间**不超过 14 天才算开着；过了时间自动关。写错格式、已过期、超过 14 天都按**关闭**处理，并在启动日志里写明原因。构建时间由 `scripts/embed-privacy.mjs` 在 `npm run build` / `npm run deploy:worker` 时写进 `src/generated/build-info.ts`。
 
 - Workers：`npm run deploy:worker -- --var ATTEST_BYPASS_UNTIL:2026-12-22T00:00:00Z`。以后任何一次不带 `--var` 的重新部署都会把它关掉（这是安全的方向）。
-- 上海：改环境文件里那一行，`systemctl restart tomriddlesdiary-backend`。
+- 上海：改环境文件里那一行，`systemctl restart tomriddlesdiary-backend`。如果截止时间离服务器上那份 `dist/` 的构建已超过 14 天，重启后仍是关，要在本机重新 `npm run build` 并重传 `dist/`（启动日志会写「离这一版构建超过 14 天」）。
 
 **风险（请一定读）**：
 
 - 开着时，**任何人**只要照协议发请求、带一个随便编的 UUID，就能用这台后端调 DeepSeek，花的是你的额度。上限是 `bypassDailyTotal`（300 次/天），按设备的 80 次/天也照样算。
 - 放行的请求在日志和响应头里都标 `bypassed`，不会被当成「已校验」。
 - 只该在 Team ID 到位前、给 TestFlight 内部测试的几天里开。**提交 App Store 审核前必须关掉并填好 Team ID。**
-- 14 天的护栏在 Node 启动时判定一次；在 Workers 上每个 isolate 第一次处理请求时判定，isolate 会频繁重建，所以一个写得过远的日期会在剩余不到 14 天时开始生效。按上面的命令只开 7 天就不会遇到。
+- 14 天的护栏按构建时间判定，不按「加载配置那一刻」：Node 重启、Workers 换 isolate 都会重新加载配置，若按当时的时间算，一个写得过远的日期会在剩余不到 14 天时自己变成开着。现在过远的日期在这一版里永远是关。
 - 上海那台在备案前不对外，那边开放行只影响本机内测。
 
 ## 本地开发与测试
@@ -151,6 +153,16 @@ Apple 文档与样例自身不一致的两处（测试按规则与实际值断�
 
 步骤：部署前快照 `ssh … 'bash -s' < deploy/snapshot.sh > before.txt` → 建用户与目录 → 本机 `npm run build` 后只传 `dist` 与 `package.json`（服务器上不装 npm 包）→ 在服务器上生成不含 key 的环境文件 → 你本人 `bash server/deploy/put-key.sh` 写 key → 装 systemd 服务并 `systemd-analyze verify` → 在服务器上用 Node 20 跑 `node --test dist/test/*.test.js` → 本机内部 curl 验证 → 部署后快照并 diff。
 
+## 上架前必须通过的检查
+
+这些在本机做不了或还没做，第一次有 Team ID、第一次部署时逐项核对，任何一项不过都不要提交审核：
+
+1. **bundle ID 两边一致**：`src/settings.ts` 的 `appleBundleId` 是 `com.yuan7407.tomriddlesdiary`；本分支 App 的 bundle ID 还是 Xcode 占位值，由 `feature/launch-readiness` 改。合并之后核对 `xcodebuild -showBuildSettings -configuration Release | grep PRODUCT_BUNDLE_IDENTIFIER` 与它一字不差，否则所有 attest 都会以 `app_id_mismatch` 被拒。
+2. **Release 签名里真有 App Attest 权限**：本机构建用 `CODE_SIGNING_ALLOWED=NO`，不生成 `.xcent`，只核对过构建设置。有 Team 后第一次 Archive，核对 `codesign -d --entitlements - <归档里的 .app>` 里有 `com.apple.developer.devicecheck.appattest-environment = production`。
+3. **assertion 签名约定在真机上成立**：服务端的 assertion 校验只用测试里自造的签名验过（Apple 没给 assertion 样例）。填好 Team ID、关掉放行后，用 TestFlight 真机写一轮，`npx wrangler tail` 里那一行的 `attest` 必须是 `verified`、响应头 `X-TRD-Attest: verified`。如果是 `rejected:bad_signature`，说明约定不对，所有已 attest 的设备都会 401。
+4. **Durable Object 存储逐项手测**（`BackendState` 是手写 SQL，单元测试只覆盖内存与文件两种存储）：部署后用 curl 依次确认——同一个 challenge 用两次第二次回 409；放行开着时同一个 Install-Id 超过 `dailyRequestsPerDevice` 回 429（可临时把设置调小在 `wrangler dev` 里测）；真机 verified 之后再写一轮仍是 verified（counter 存住了、在增大）；`wrangler dev` 重启后已 attest 的 key 还认得。
+5. **放行已关、Team ID 已填**：`wrangler.toml` 的 `APPLE_TEAM_ID` 非空；最后一次部署没带 `--var ATTEST_BYPASS_UNTIL`；`wrangler tail` 的启动行写「临时放行：关闭」。
+
 ## 停用与回滚
 
 - Workers 临时停：`npx wrangler rollback`（回上一版）。彻底下线：`npx wrangler delete`（地址失效，隐私政策页也没了，App Store Connect 里的网址要先换）。关放行：不带 `--var` 重新 `npm run deploy:worker`。
@@ -159,7 +171,7 @@ Apple 文档与样例自身不一致的两处（测试按规则与实际值断�
 
 ## 待你做的事
 
-- **填 Team ID**：拿到后写进 `wrangler.toml` 的 `APPLE_TEAM_ID` 并重新部署；上海改环境文件后重启。之后在真机 TestFlight 包上确认响应头是 `X-TRD-Attest: verified`。
+- **填 Team ID**：拿到后写进 `wrangler.toml` 的 `APPLE_TEAM_ID` 并重新部署；上海改环境文件后重启。之后按上一节逐项核对（真机 `verified`、`.xcent`、bundle ID 一致）。
 - **关临时放行**：提交 App Store 审核前，不带 `--var` 重新部署 Workers；上海的 `ATTEST_BYPASS_UNTIL` 保持空。
 - 把 `https://<Workers 地址>/privacy` 填进 App Store Connect。
 - 备案通过后启动第二期（上海对外：Caddy + 证书 + 443，模板 `deploy/Caddyfile.example`）。

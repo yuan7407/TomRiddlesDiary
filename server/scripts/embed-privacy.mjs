@@ -7,6 +7,10 @@
 // （政策正文由另一个运行写），可用环境变量 PRIVACY_ZH、PRIVACY_EN 指向别的文件。
 // 缺文件不报错退出（单元测试不依赖政策原文），而是写入 null 并打醒目警告：
 // 这时 /privacy 回 404 privacy_not_published，部署步骤把「/privacy 返回 200」当必过检查，所以不会静默上线。
+// 顺带写 src/generated/build-info.ts：这一版的构建时间。临时放行开关的「截止时间离构建超过 bypassMaxDays 天
+// 就按关闭处理」按它判定（见 src/config.ts）——它在产物里固定不变，所以进程重启或 Workers isolate 重建
+// 都不会让一个写得过远的截止时间日后自动变成开着。放在这个脚本里，是因为 build / typecheck / deploy:worker
+// 本来就先跑它，不必再加一个构建步骤。
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -43,3 +47,14 @@ writeFileSync(
     "",
   ].join("\n"),
 );
+const builtAt = Date.now();
+writeFileSync(
+  resolve(serverDir, "src/generated/build-info.ts"),
+  [
+    "// build-info.ts — 由 scripts/embed-privacy.mjs 在构建时生成，不要手改，不提交（server/.gitignore）。",
+    `// 构建时间 ${new Date(builtAt).toISOString()}。临时放行开关的 14 天护栏按它判定（src/config.ts）。`,
+    `export const BUILT_AT_MS: number = ${builtAt};`,
+    "",
+  ].join("\n"),
+);
+console.log(`[embed-privacy] 构建时间：${new Date(builtAt).toISOString()}`);

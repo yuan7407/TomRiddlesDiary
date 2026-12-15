@@ -8,6 +8,7 @@
 // - /v1/chat 的 assertion 签的是整个请求体的原始字节；先验签、后 JSON 解析——没验过的内容不解析。
 // - 带了 assertion 但验不过，一律 401；临时放行开关不会把失败的证明降级成放行。
 // - 放行的请求在响应头和日志里都标 bypassed，绝不标成 verified。
+// - 放行全体日上限在形状检查与按设备日上限之后才扣，只有真要转发的请求才消耗共用额度。
 // - 每个请求只记一行元数据日志（log.ts），不记请求头、请求体、IP、上游回应。
 // - 任何未预料的异常回 500 {"error":"internal"}；日志只记异常类名（attest 字段写 error:<类名>）便于定位，
 //   不把异常信息（可能含内部细节）放进响应或日志。
@@ -211,8 +212,6 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
       if (!(await store.consumeChallenge(envelope.challenge, now))) {
         return plain(json(409, { error: "challenge_unknown" }), "rejected:challenge_unknown", dev);
       }
-      const total = await store.takeDailyTurn(BYPASS_TOTAL_BUCKET, day, settings.bypassDailyTotal);
-      if (!total.allowed) return plain(json(429, { error: "daily_limit" }), "bypassed", dev);
       attestLabel = "bypassed";
     }
 
@@ -220,6 +219,13 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
     if (!upstreamBody) return plain(json(400, { error: "bad_request" }), attestLabel, dev);
     const turn = await store.takeDailyTurn(dev, day, settings.dailyRequestsPerDevice);
     if (!turn.allowed) return plain(json(429, { error: "daily_limit" }), attestLabel, dev);
+    // 放行模式的全体合计放在最后扣：形状不对（400）和本设备已超限（429）的请求不会真的转发，
+    // 不该消耗所有内测者共用的额度——否则一台出错重试的设备能把别人提前挡在外面。
+    // 代价：全体合计用完时，这次被拒的请求已记进本设备的日计数（多算一次，只会更早歇，不会多花钱）。
+    if (attestLabel === "bypassed") {
+      const total = await store.takeDailyTurn(BYPASS_TOTAL_BUCKET, day, settings.bypassDailyTotal);
+      if (!total.allowed) return plain(json(429, { error: "daily_limit" }), attestLabel, dev);
+    }
 
     const result = await callUpstream(upstreamBody, { fetch: deps.fetch, apiKey: config.deepseekApiKey, settings });
     switch (result.kind) {

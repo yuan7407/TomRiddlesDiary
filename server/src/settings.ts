@@ -13,7 +13,7 @@ export interface Settings {
   readonly dailyRequestsPerDevice: number;
   /** 临时放行模式下，所有设备合计每个 UTC 日最多转发几次（次/UTC 日）。 */
   readonly bypassDailyTotal: number;
-  /** 放行截止时间离「现在」最多允许多少天（天）。超过就当配置错误、按关闭处理。 */
+  /** 放行截止时间离这一版构建最多允许多少天（天）。超过就当配置错误、按关闭处理（判定见 config.ts）。 */
   readonly bypassMaxDays: number;
   /** 一次性 challenge 的有效期（秒）。 */
   readonly challengeTtlSeconds: number;

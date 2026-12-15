@@ -14,6 +14,7 @@ import { pathToFileURL } from "node:url";
 import { createApp } from "./app.js";
 import { toArrayBuffer } from "./bytes.js";
 import { ConfigError, describeAttestStatus, loadConfig } from "./config.js";
+import { BUILT_AT_MS } from "./generated/build-info.js";
 import { PRIVACY_EN, PRIVACY_ZH } from "./generated/privacy-text.js";
 import { FileStore } from "./store-file.js";
 
@@ -114,7 +115,7 @@ export function startNodeServer(options: NodeServerOptions): Promise<RunningServ
 async function main(): Promise<void> {
   let config;
   try {
-    config = loadConfig(process.env, Date.now());
+    config = loadConfig(process.env, Date.now(), BUILT_AT_MS);
   } catch (error) {
     if (error instanceof ConfigError) {
       console.error(`[tomriddlesdiary-backend] 启动失败：${error.message}`);

@@ -190,6 +190,25 @@ test("放行模式全体设备合计日上限 → 429", async () => {
   assert.deepEqual(statuses, [200, 200, 429]);
 });
 
+test("放行全体合计只扣真要转发的请求：形状不对（400）和本设备超限（429）不消耗共用额度", async () => {
+  const { handle, upstream } = testApp({ bypass: true, settings: { bypassDailyTotal: 2, dailyRequestsPerDevice: 1 } });
+  const send = async (id: string, chat: unknown) =>
+    (await handle(chatRequest(chatEnvelope(await getChallenge(handle), chat), { "X-TRD-Install-Id": id }))).status;
+  const a = "11111111-1111-4111-8111-111111111111";
+  const b = "22222222-2222-4222-8222-222222222222";
+  const c = "33333333-3333-4333-8333-333333333333";
+  // 形状不对：assistant 角色被白名单拒掉。
+  assert.equal(await send(a, { messages: [{ role: "assistant", content: "hi" }] }), 400);
+  assert.equal(await send(a, sampleChat("hi", IMAGE)), 200);
+  // a 已用完自己的 1 次。
+  assert.equal(await send(a, sampleChat("hi", IMAGE)), 429);
+  assert.equal(await send(a, sampleChat("hi", IMAGE)), 429);
+  // 全体合计 2 次里只用掉了 1 次，b 还能用；之后 c 才碰到全体上限。
+  assert.equal(await send(b, sampleChat("hi", IMAGE)), 200);
+  assert.equal(await send(c, sampleChat("hi", IMAGE)), 429);
+  assert.equal(upstream.calls.length, 2);
+});
+
 test("体积超限 → 413 too_large", async () => {
   const { handle, upstream } = testApp({ bypass: true, settings: { maxBodyBytes: 1024 } });
   const big = chatEnvelope(await getChallenge(handle), sampleChat("x".repeat(2000), IMAGE));
@@ -239,6 +258,7 @@ test("上游超时 → 504 upstream_timeout", async () => {
 });
 
 test("/v1/attest：Team ID 待填 → 503；坏体 → 400；未知 challenge → 409；Apple 样例按我们的哈希方式 → 401 带原因", async () => {
+  // 空体也先回 503：客户端（BackendTransport）在请 Apple 证明之前就用空体探测这一点，Team ID 没填时省掉 Apple 往返。
   const notConfigured = testApp();
   const r503 = await notConfigured.handle(new Request(`${BASE}/v1/attest`, { method: "POST", body: "{}" }));
   assert.equal(r503.status, 503);
@@ -250,6 +270,8 @@ test("/v1/attest：Team ID 待填 → 503；坏体 → 400；未知 challenge �
   app.clock.now = Date.parse("2026-04-21T00:00:00Z");
   const post = (body: unknown) => app.handle(new Request(`${BASE}/v1/attest`, { method: "POST", body: JSON.stringify(body) }));
 
+  // Team ID 已填时，客户端的空体探测得到 400（不是 503），客户端据此继续做真正的 attest。
+  assert.equal((await post({})).status, 400);
   assert.equal((await post({ keyId: sample.keyId })).status, 400);
   const r409 = await post({ keyId: sample.keyId, attestation: sample.attestation, challenge: "never-issued" });
   assert.equal(r409.status, 409);

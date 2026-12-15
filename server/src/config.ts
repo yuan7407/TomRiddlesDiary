@@ -5,8 +5,13 @@
 // 为什么这样做：
 // - 缺必填项（DEEPSEEK_API_KEY、LOG_HASH_SALT）就抛错，让进程起不来——宁可明确失败，
 //   也不带着空 key 去调上游。错误信息只写缺了哪个名字，绝不带任何值。
-// - 放行开关的「离现在超过 bypassMaxDays 天就当配置错误」只在加载时判定一次：
-//   Node 在启动时加载；Workers 在每个 isolate 首次处理请求时加载（见 entry-worker.ts）。
+// - 放行开关的「截止时间离这一版构建超过 bypassMaxDays 天就当配置错误」按**构建时间**判定
+//   （scripts/embed-privacy.mjs 写进 src/generated/build-info.ts，由入口传进来）。
+//   早先按加载那一刻的「现在」判定，但 Node 每次重启、Workers 每次换 isolate 都会重新加载：
+//   一个写成 60 天后的截止时间，部署时被判为关，第 46 天后某次重启就会变成开着——护栏本为防「开了忘关」，
+//   结果却让写错的配置日后自动开启。构建时间在产物里固定，所以「过远 = 这一版永远关」。
+//   代价：要把放行延到构建后 14 天以外，必须重新构建部署（Workers 改 --var 本来就要重新部署；
+//   上海改环境文件后，若离构建已超过 14 天，也要重新构建、重传 dist）。这是安全的方向。
 //   请求时只再看「现在是否早于截止时间」，过了时间自动关。
 
 import { SETTINGS, type Settings } from "./settings.js";
@@ -48,11 +53,13 @@ function trimmed(env: EnvTable, name: string): string {
 
 /**
  * 从环境表加载配置。
- * - `now`：毫秒时间戳，用来判定放行截止时间是否已过或过远。
+ * - `now`：毫秒时间戳，用来判定放行截止时间是否已过。
+ * - `builtAt`：这一版的构建时间（毫秒时间戳，入口传 `BUILT_AT_MS`），用来判定截止时间是否过远。
+ *   取 `now` 与它较早的那个当起点：时钟偏差让构建时间晚于现在时，也不会放宽护栏。
  * - 失败边界：缺 DEEPSEEK_API_KEY / LOG_HASH_SALT、APPLE_TEAM_ID 格式不对 → 抛 ConfigError。
  *   放行开关写错不抛错，而是按关闭处理（rejected），由启动日志说清楚——写错开关的安全方向是「关」。
  */
-export function loadConfig(env: EnvTable, now: number, settings: Settings = SETTINGS): Config {
+export function loadConfig(env: EnvTable, now: number, builtAt: number, settings: Settings = SETTINGS): Config {
   const deepseekApiKey = trimmed(env, "DEEPSEEK_API_KEY");
   if (!deepseekApiKey) throw new ConfigError("缺少必填的环境变量 DEEPSEEK_API_KEY");
   const logHashSalt = trimmed(env, "LOG_HASH_SALT");
@@ -68,17 +75,17 @@ export function loadConfig(env: EnvTable, now: number, settings: Settings = SETT
     deepseekApiKey,
     logHashSalt,
     appleTeamId: teamRaw || null,
-    bypass: parseBypass(trimmed(env, "ATTEST_BYPASS_UNTIL"), now, settings.bypassMaxDays),
+    bypass: parseBypass(trimmed(env, "ATTEST_BYPASS_UNTIL"), now, Math.min(now, builtAt), settings.bypassMaxDays),
   });
 }
 
-function parseBypass(raw: string, now: number, maxDays: number): BypassState {
+function parseBypass(raw: string, now: number, since: number, maxDays: number): BypassState {
   if (!raw) return { state: "off" };
   if (!ISO_UTC_PATTERN.test(raw)) return { state: "rejected", why: "invalid" };
   const until = Date.parse(raw);
   if (Number.isNaN(until)) return { state: "rejected", why: "invalid" };
   if (until <= now) return { state: "rejected", why: "past" };
-  if (until - now > maxDays * DAY_MS) return { state: "rejected", why: "too_far" };
+  if (until - since > maxDays * DAY_MS) return { state: "rejected", why: "too_far" };
   return { state: "armed", until };
 }
 
@@ -104,7 +111,7 @@ export function describeAttestStatus(config: Config): string {
       const why = {
         invalid: "格式不对（要 ISO 8601 UTC，如 2026-12-22T00:00:00Z）",
         past: "截止时间已过",
-        too_far: `截止时间离现在超过 ${config.settings.bypassMaxDays} 天，当作配置错误`,
+        too_far: `截止时间离这一版构建超过 ${config.settings.bypassMaxDays} 天，当作配置错误（要延长须重新构建部署）`,
       }[config.bypass.why];
       bypass = `临时放行：按关闭处理——ATTEST_BYPASS_UNTIL ${why}`;
       break;

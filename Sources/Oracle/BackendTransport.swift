@@ -18,8 +18,18 @@
 //  ── 状态处理（每一种都是显式的，不静默兜底）──
 //  · 请求里带 `Authorization` → 直接拒绝。到这里不该有 key；有就说明装配错了，宁可不发也不把 key 发给后端。
 //  · `401 unknown_key`：服务器不认这把 key（服务器状态丢了、或上次 attest 没送到）→ 丢掉、重新 attest，**只重试一次**。
+//  · 设备这一端出不了 assertion（钥匙串里还留着旧 keyId，安全隔区里的 key 却已不在：删掉 App 重装、从备份恢复后
+//    `generateAssertion` 报 `DCError.invalidKey`）→ 同样丢掉、重新 attest，与 `unknown_key` 共用这「一次」。
+//    不这样做的话请求根本发不出去，服务器的 `unknown_key` 也救不了，魂会一直说不出话。
+//  · `401 assertion_invalid` → 用新 challenge、新 assertion 重发**一次**。为什么：回应和后台压记忆可能同时在路上，
+//    设备给它们依次分配 counter n、n+1，若 n+1 先到，n 到时就被服务器判「counter 没有增大」。重发拿到的 counter
+//    比两者都大，就过了。第二次还是这样，说明是真验不过，原样交回由 `ChatCompletionsOracle` 报 `HTTP 401`。
+//    选重发而不是把「签名 + 发送」串行化：串行化会让这一轮回应排在一次压记忆请求后面多等最长一个超时。
 //  · `409 challenge_unknown`：challenge 过期或被用过 → 重取一次。
 //  · `429 daily_limit` → `OracleFailure.restingForToday`（今天的额度用完了，和「网络不通」是两回事）。
+//  · 服务器的 Team ID 还没填：生成 key、请 Apple 证明之前，先发一个空体的 `/v1/attest` 探一下——
+//    服务器先看 Team ID，没填就回 `503 attest_not_configured`（填了则回 `400 bad_request`，继续往下做真的 attest）。
+//    这样 Team ID 待填期间每次冷启动只多一个很轻的请求，不再白做一次 Apple 证明、白生成一把 key。
 //  · attest 回 `503 attest_not_configured`（服务器的 Team ID 还没填）→ 这台主机本次运行改带 Install-Id，
 //    由服务器的临时放行开关决定收不收。这样放行期间 TestFlight 真机也能用；服务器那边不会把它当「已校验」
 //    （响应头标 `bypassed`）。**带了 assertion 但验不过的请求，服务器一律 401，不会降级成放行。**
@@ -99,6 +109,7 @@ actor BackendTransport: OracleTransport {
 
         let route = endpoint.route(for: await region.current())
         var reattested = false
+        var resigned = false
         var rechallenged = false
         while true {
             let proof = try await proof(for: route)
@@ -110,7 +121,17 @@ actor BackendTransport: OracleTransport {
             switch proof {
             case .key(let keyID):
                 // 签的是**这串字节本身**：服务器对收到的原始字节验签，所以发出去的必须一字不差。
-                let assertion = try await device.assertion(keyID: keyID, clientData: envelope)
+                let assertion: Data
+                do {
+                    assertion = try await device.assertion(keyID: keyID, clientData: envelope)
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch where !reattested {
+                    // 这把 key 在设备上用不了了（见文件头）：丢掉，下一圈重新生成并 attest。
+                    reattested = true
+                    await device.forgetKey(for: route.host)
+                    continue
+                }
                 post.setValue(keyID, forHTTPHeaderField: Header.keyID)
                 post.setValue(assertion.base64EncodedString(), forHTTPHeaderField: Header.assertion)
             case .install(let installID):
@@ -126,6 +147,10 @@ actor BackendTransport: OracleTransport {
                     continue
                 }
                 return (data, response)
+            case (401, "assertion_invalid") where !resigned:
+                // 多半是同一把 key 上另一个请求的 counter 先到了（见文件头）：新 challenge、新 assertion 重发一次。
+                resigned = true
+                continue
             case (409, "challenge_unknown") where !rechallenged:
                 rechallenged = true
                 continue
@@ -150,6 +175,15 @@ actor BackendTransport: OracleTransport {
             return .install(try await device.installID())
         }
         if let keyID = await device.keyID(for: route.host) { return .key(keyID) }
+
+        // 先探服务器配没配 Team ID，再去找 Apple（见文件头）。空体：服务器先看 Team ID，再看体。
+        var probe = try Self.request(route.host, Path.attest, method: "POST")
+        probe.httpBody = Data("{}".utf8)
+        let (probeData, probeResponse) = try await deliver(probe, on: route)
+        if probeResponse.statusCode == 503, Self.errorCode(in: probeData) == "attest_not_configured" {
+            attestNotConfigured.insert(route.host)
+            return .install(try await device.installID())
+        }
 
         let challenge = try await fetchChallenge(route)
         let (keyID, attestation) = try await device.createAndAttestKey(host: route.host, challenge: challenge)

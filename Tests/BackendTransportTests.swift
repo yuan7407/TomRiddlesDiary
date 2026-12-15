@@ -3,8 +3,9 @@
 //  模块：Tests（Oracle 层：走自家后端的传输状态机，计划 G）
 //
 //  文件职责：用假的设备证明、假的地区、按路径应答的假后端，把 `BackendTransport` 的每条路径走一遍：
-//  请求顺序、签名字节一致、拒绝 Authorization、unknown_key 只重 attest 一次、409 重取一次、429、
-//  降级路线连不上、不支持 App Attest 时带 Install-Id、服务器 Team ID 没填时改带 Install-Id。
+//  请求顺序、签名字节一致、拒绝 Authorization、unknown_key 只重 attest 一次、设备出不了 assertion 时丢 key 重 attest 一次、
+//  assertion_invalid 重签一次、409 重取一次、429、降级路线连不上、不支持 App Attest 时带 Install-Id、
+//  服务器 Team ID 没填时先探测、不找 Apple、改带 Install-Id。
 //
 //  为什么一次真网络都不发：同 `OracleProviderTests`——真请求慢、不稳、花钱，而且这里要的是协议行为，
 //  与后端真机的连通性由部署步骤用 curl 验。协议以 plan.md 0.2 为准，状态码和 error 字段一字不差。
@@ -30,7 +31,17 @@ nonisolated final class BackendTransportTests: XCTestCase {
         private(set) var signed: [(keyID: String, clientData: Data)] = []
         private(set) var attestChallenges: [String] = []
 
-        init(isSupported: Bool = true) { self.isSupported = isSupported }
+        /// 设备这一端出不了 assertion 的 keyId（模拟重装后钥匙串里留下的旧 key）。
+        private let deadKeys: Set<String>
+        /// true = 所有 key 都出不了 assertion（重新 attest 也救不了的情况）。
+        private let assertionAlwaysFails: Bool
+
+        init(isSupported: Bool = true, staleKey: String? = nil, assertionAlwaysFails: Bool = false) {
+            self.isSupported = isSupported
+            self.assertionAlwaysFails = assertionAlwaysFails
+            deadKeys = staleKey.map { [$0] } ?? []
+            if let staleKey { keys["os.example"] = staleKey }
+        }
 
         func installID() async throws -> String { "6F9619FF-8B86-D011-B42D-00C04FC964FF" }
         func keyID(for host: String) async -> String? { keys[host] }
@@ -42,6 +53,9 @@ nonisolated final class BackendTransportTests: XCTestCase {
             return (id, Data("attestation-\(created)".utf8))
         }
         func assertion(keyID: String, clientData: Data) async throws -> Data {
+            if assertionAlwaysFails || deadKeys.contains(keyID) {
+                throw OracleFailure.couldNotReach(detail: "假设备：这把 key 出不了 assertion")
+            }
             signed.append((keyID, clientData))
             return Data("signature-\(signed.count)".utf8)
         }
@@ -130,7 +144,7 @@ nonisolated final class BackendTransportTests: XCTestCase {
 
     // MARK: 请求顺序
 
-    /// 第一次：challenge → attest → challenge → chat；之后这台主机已有 key：只有 challenge → chat。
+    /// 第一次：探测 attest → challenge → attest → challenge → chat；之后这台主机已有 key：只有 challenge → chat。
     /// 经过 `ChatCompletionsOracle` 走一整轮，确认后端回的形状它照旧能解析。
     func testFirstRequestAttestsThenLaterRequestsOnlyChat() async throws {
         let backend = FakeBackend()
@@ -146,15 +160,17 @@ nonisolated final class BackendTransportTests: XCTestCase {
 
         let routes = await backend.sent.map(route)
         XCTAssertEqual(routes, [
+            "POST os.example/v1/attest",
             "GET os.example/v1/challenge", "POST os.example/v1/attest", "GET os.example/v1/challenge", "POST os.example/v1/chat",
             "GET os.example/v1/challenge", "POST os.example/v1/chat",
         ])
         let created = await device.created
         XCTAssertEqual(created, 1)
 
-        // attest 体：keyId、attestation 的 base64、attest 前取到的那个 challenge。
+        // 探测是空体；真正的 attest 体：keyId、attestation 的 base64、attest 前取到的那个 challenge。
         let sent = await backend.sent
-        let attest = try XCTUnwrap(sent[1].httpBody)
+        XCTAssertEqual(sent[0].httpBody, Data("{}".utf8))
+        let attest = try XCTUnwrap(sent[2].httpBody)
         let attestBody = try XCTUnwrap(try JSONSerialization.jsonObject(with: attest) as? [String: String])
         XCTAssertEqual(attestBody["keyId"], "key-1")
         XCTAssertEqual(attestBody["attestation"], Data("attestation-1".utf8).base64EncodedString())
@@ -218,6 +234,62 @@ nonisolated final class BackendTransportTests: XCTestCase {
         let forgotten = await device.forgotten
         XCTAssertEqual(created, 2)
         XCTAssertEqual(forgotten, ["os.example"])
+    }
+
+    /// 删掉 App 重装后：钥匙串里还留着旧 keyId，设备却出不了 assertion。丢掉它、重新 attest 一次，这一轮照样送到。
+    func testDeadDeviceKeyIsForgottenAndReattestedOnce() async throws {
+        let backend = FakeBackend()
+        let device = FakeDevice(staleKey: "stale-key")
+        let result = try await transport(backend, device: device).send(chatRequest())
+
+        XCTAssertEqual(status(result), 200)
+        let forgotten = await device.forgotten
+        let created = await device.created
+        let signed = await device.signed
+        XCTAssertEqual(forgotten, ["os.example"])
+        XCTAssertEqual(created, 1)
+        XCTAssertEqual(signed.map { $0.keyID }, ["key-1"])
+        let chats = await backend.sent.filter { $0.url?.path == BackendTransport.Path.chat }
+        XCTAssertEqual(chats.count, 1)
+    }
+
+    /// 重新 attest 后还是出不了 assertion：不再无限重来，如实报没送出去，一个 chat 都不发。
+    func testDeviceThatCannotSignEvenAfterReattestFails() async {
+        let backend = FakeBackend()
+        let device = FakeDevice(staleKey: "stale-key", assertionAlwaysFails: true)
+        do {
+            _ = try await transport(backend, device: device).send(chatRequest())
+            XCTFail("出不了 assertion 应该报错")
+        } catch {
+            guard case .couldNotReach? = error as? OracleFailure else { return XCTFail("类型不对：\(error)") }
+        }
+        let created = await device.created
+        let forgotten = await device.forgotten
+        XCTAssertEqual(created, 1)
+        XCTAssertEqual(forgotten, ["os.example"])
+        let chats = await backend.sent.filter { $0.url?.path == BackendTransport.Path.chat }
+        XCTAssertTrue(chats.isEmpty)
+    }
+
+    /// 同一把 key 上另一个请求的 counter 先到了：服务器回 assertion_invalid，用新 challenge、新 assertion 重发一次就过；
+    /// 不重新 attest。连着两次就原样交回（由 `ChatCompletionsOracle` 报 HTTP 401）。
+    func testAssertionInvalidResignsOnce() async throws {
+        let invalid = Answer.http(401, #"{"error":"assertion_invalid"}"#)
+        let once = FakeBackend([BackendTransport.Path.chat: [invalid]])
+        let device = FakeDevice()
+        let first = try await transport(once, device: device).send(chatRequest())
+        XCTAssertEqual(status(first), 200)
+        let signed = await device.signed
+        let created = await device.created
+        XCTAssertEqual(signed.count, 2)
+        XCTAssertNotEqual(signed[0].clientData, signed[1].clientData, "重发要换新 challenge")
+        XCTAssertEqual(created, 1)
+
+        let twice = FakeBackend([BackendTransport.Path.chat: [invalid, invalid, invalid]])
+        let second = try await transport(twice, device: FakeDevice()).send(chatRequest())
+        XCTAssertEqual(status(second), 401)
+        let chats = await twice.sent.filter { $0.url?.path == BackendTransport.Path.chat }
+        XCTAssertEqual(chats.count, 2)
     }
 
     /// challenge 过期或被用过：重取一次；第二次就成了。
@@ -326,8 +398,8 @@ nonisolated final class BackendTransportTests: XCTestCase {
         XCTAssertTrue(signed.isEmpty)
     }
 
-    /// 服务器 Team ID 还没填（attest 回 503 attest_not_configured）：这台主机本次运行改带 Install-Id，
-    /// 不再每轮都去请 Apple 证明。服务器那边放行与否、是否标 bypassed 由它决定。
+    /// 服务器 Team ID 还没填：空体探测就回 503 attest_not_configured，于是不生成 key、不找 Apple，
+    /// 这台主机本次运行改带 Install-Id。服务器那边放行与否、是否标 bypassed 由它决定。
     func testAttestNotConfiguredSwitchesToInstallID() async throws {
         let backend = FakeBackend([BackendTransport.Path.attest: [.http(503, #"{"error":"attest_not_configured"}"#)]])
         let device = FakeDevice()
@@ -337,7 +409,7 @@ nonisolated final class BackendTransportTests: XCTestCase {
 
         let routes = await backend.sent.map(route)
         XCTAssertEqual(routes, [
-            "GET os.example/v1/challenge", "POST os.example/v1/attest", "GET os.example/v1/challenge", "POST os.example/v1/chat",
+            "POST os.example/v1/attest", "GET os.example/v1/challenge", "POST os.example/v1/chat",
             "GET os.example/v1/challenge", "POST os.example/v1/chat",
         ])
         let chats = await backend.sent.filter { $0.url?.path == BackendTransport.Path.chat }
@@ -345,13 +417,16 @@ nonisolated final class BackendTransportTests: XCTestCase {
             XCTAssertNotNil(chat.value(forHTTPHeaderField: BackendTransport.Header.installID))
             XCTAssertNil(chat.value(forHTTPHeaderField: BackendTransport.Header.assertion))
         }
-        let forgotten = await device.forgotten
-        XCTAssertEqual(forgotten, ["os.example"])
+        let created = await device.created
+        XCTAssertEqual(created, 0, "Team ID 没填时不该去找 Apple 生成、证明 key")
     }
 
     /// attest 被拒（证明不通过）：丢掉 key，如实报没送出去，不去发 chat。
     func testRejectedAttestationForgetsKeyAndFails() async {
-        let backend = FakeBackend([BackendTransport.Path.attest: [.http(401, #"{"error":"attestation_invalid","reason":"step3"}"#)]])
+        let backend = FakeBackend([BackendTransport.Path.attest: [
+            .http(400, #"{"error":"bad_request"}"#), // 探测：Team ID 已填
+            .http(401, #"{"error":"attestation_invalid","reason":"step3"}"#),
+        ]])
         let device = FakeDevice()
         do {
             _ = try await transport(backend, device: device).send(chatRequest())

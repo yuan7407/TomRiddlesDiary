@@ -19,6 +19,9 @@
 //  ── 失败怎么处理（Apple 文档原话的处置）──
 //  `attestKey` 报 `DCError.serverUnavailable`：用同一把 key 稍后再试——所以把它留在「待证明」里，下次沿用；
 //  其它错误：这把 key 作废，丢掉 keyId，下次重新生成。两种都抛 `OracleFailure.couldNotReach`，纸上如实说没送出去。
+//  `generateAssertion` 失败（典型是删掉 App 重装、或从备份恢复后：钥匙串里的 keyId 还在，安全隔区里的 key 已不在，
+//  报 `DCError.invalidKey`）：这里只如实抛错，由 `BackendTransport` 丢掉这台主机的 keyId 并重新 attest 一次——
+//  它知道是哪台主机，也管着「只重试一次」。
 //
 
 import CryptoKit

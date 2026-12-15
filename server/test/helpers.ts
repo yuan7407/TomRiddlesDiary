@@ -89,6 +89,7 @@ export function testApp(options: TestAppOptions = {}) {
       ATTEST_BYPASS_UNTIL: options.bypass ? new Date(T0 + 7 * DAY_MS).toISOString() : "",
     },
     T0,
+    T0,
     settings,
   );
   const store = options.store ?? new MemoryStore();

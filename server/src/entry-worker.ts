@@ -11,6 +11,7 @@
 
 import { createApp } from "./app.js";
 import { ConfigError, describeAttestStatus, loadConfig, type Config, type EnvTable } from "./config.js";
+import { BUILT_AT_MS } from "./generated/build-info.js";
 import { PRIVACY_EN, PRIVACY_ZH } from "./generated/privacy-text.js";
 import { BackendState, DurableStoreClient } from "./store-durable.js";
 
@@ -34,7 +35,7 @@ function configFor(env: Env): Config {
     APPLE_TEAM_ID: env.APPLE_TEAM_ID,
     ATTEST_BYPASS_UNTIL: env.ATTEST_BYPASS_UNTIL,
   };
-  cachedConfig = loadConfig(table, Date.now());
+  cachedConfig = loadConfig(table, Date.now(), BUILT_AT_MS);
   console.log(`[tomriddlesdiary-backend] ${describeAttestStatus(cachedConfig)}`);
   return cachedConfig;
 }
