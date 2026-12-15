@@ -29,6 +29,7 @@
 //  ── 回答里多了「主题」（2026-12-15，计划 Q1）──
 //  `OracleReply.topic` 只用来给冥想盆的对话历史分组。历史本身从不放进 `OracleRequest`：
 //  请求里只有最近几轮记忆（`history`），冥想盆存的全文不外发。
+//  同一天又多了「小画」（计划 V2）：`OracleReply.vignette` 是模型从小画清单里选的标签，只是建议，画不画在本地定。
 //
 import Foundation
 
@@ -158,6 +159,9 @@ nonisolated struct OracleReply: Equatable, Sendable {
     var name: String? = nil
     /// 这一轮的大概主题（「主题：…」那一行，计划 Q1）。只用来给冥想盆分组；nil = 没给或不在清单里。
     var topic: String? = nil
+    /// 模型选的小画标签（「小画：…」那一行，计划 V2，决策 99）。nil = 没给或写了「无」。
+    /// 只是模型的建议：画不画由页面模型经 `VignetteGate` 决定（危机轮次、清单外、限频）。标签本身从不写上纸。
+    var vignette: String? = nil
 }
 
 /// 魂接不上的原因。**每一种都必须能对用户说清楚**，所以每种都带一句人话。

@@ -36,6 +36,12 @@
 //  每一轮写上纸的回应另记进 `archive`（对话历史，加密落盘，只给冥想盆看）；`retire()` 给「删除全部日记」用：
 //  删文件之前先让这一页停下，不让还在路上的那一轮把旧记忆写回去。
 //
+//  ── 2026-12-15：回应边上的小画（计划 V 组，决策 99）──
+//  模型在回答里多给一行「小画：」（默认「无」）。这里用 `VignetteGate` 再拦一道：危机轮次（关照：是）一律不画、
+//  清单外不画、离上一次不到 `VignetteLook.minimumRoundsBetween` 轮不画（本次启动内计数，不落盘）。
+//  选中的小画交给 composer 画在回应边上，是回应笔画序列的最后几笔，所以和字一起被打断、一起沉进旧页、一起进占用图。
+//  只有「写上纸的、带小画的」那一轮才算「画过」：旁边放不下没画成，不占限频的名额。开场不画小画。
+//
 //  已知的产品问题（不在本步解决，别当成已解决）：
 //  一、成页时识别的是**整页**，也就是包含之前已经收下过的内容。真实产品里
 //  魂不该把旧内容再读一遍。怎么切分「这一轮写的」取决于版式决定（用户在哪写、
@@ -145,6 +151,12 @@ nonisolated struct SinkingReply: Equatable, Sendable, Identifiable {
     let towardSpine: Double
 }
 
+/// 这一轮他在回应边上画的小画（计划 V3）：画的是哪一个、画在哪。
+nonisolated struct VignetteOnPage: Equatable, Sendable {
+    let label: String
+    let region: PageRegion
+}
+
 nonisolated struct ReplyOnPage: Equatable, Sendable {
     let sequence: StrokeSequence
     var playback: ReplayPlayback
@@ -216,6 +228,13 @@ final class DiaryPageModel {
     let memory: SoulMemory
     /// 冥想盆的对话历史（计划 Q1）：每一轮写上纸的回应都记一条。只给冥想盆看，从不发给模型。
     let archive: SoulArchive
+    /// 回应边上小画的笔画（计划 V1）。nil 只会是打包错误（init 里 DEBUG 断言），那时一律不画。
+    private let vignettes: VignetteCatalog?
+    /// 下一轮离上一次画小画那一轮隔几轮（相邻为 1，`VignetteGate.decide` 的 `roundsSinceLast`）。
+    /// nil = 本次启动还没画过。只在本次启动内计数：限频是怕「太频繁」，重开 App 之后再出一次不算频繁。
+    private var roundsSinceVignette: Int?
+    /// 这一轮他在回应边上画了什么（V3）。没画是 nil；每写上纸一轮就换掉。
+    private(set) var vignette: VignetteOnPage?
 
     /// 最后一次抬笔的时刻，单调时钟。nil 表示笔正在纸上或还没写过。
     private var lastLift: ContinuousClock.Instant?
@@ -241,7 +260,8 @@ final class DiaryPageModel {
         oracle: OracleProvider? = DiaryPageModel.defaultOracle,
         composer: ReplyComposer = ReplyComposer(),
         memory: SoulMemory = SoulMemory(vault: nil),
-        archive: SoulArchive = SoulArchive(vault: nil)
+        archive: SoulArchive = SoulArchive(vault: nil),
+        vignettes: VignetteCatalog? = try? VignetteCatalog.bundled()
     ) {
         self.reader = reader
         self.recognizer = recognizer
@@ -250,6 +270,10 @@ final class DiaryPageModel {
         self.composer = composer
         self.memory = memory
         self.archive = archive
+        self.vignettes = vignettes
+        // 包里缺 Vignettes.json 是打包错误（`VignetteTests` 守着包里一定有）。DEBUG 当场停住；Release 里一律不画小画，
+        // system prompt 也不带小画段（`OracleAssembly.systemPrompt`），不会出现「模型选了却画不出来」。
+        if vignettes == nil { assertionFailure("── 小画（V1）── 包里读不出 Vignettes.json") }
     }
 
     /// 让这一页彻底停下（2026-12-15，计划 Q4「删除全部日记」）：取消成页倒计时与识别，
@@ -769,11 +793,17 @@ final class DiaryPageModel {
             memory.record(OracleTurn(you: you, him: spoken.text), name: spoken.name)
             Task { [memory] in await memory.foldIfNeeded(using: oracle) }
         }
+        // 小画（V2）：模型只是建议，本地再拦危机轮次、清单外与限频。
+        let vignetteLabel = VignetteGate.decide(
+            label: spoken.vignette, needsCare: spoken.needsCare, known: Set(vignettes?.labels ?? []),
+            roundsSinceLast: roundsSinceVignette, minimumRoundsBetween: VignetteLook.minimumRoundsBetween
+        )
         #if DEBUG
         diagnosis?.heard = spoken.heard
         print("── 魂 ── 读到「\(spoken.heard ?? "—")」 语气 \(spoken.mood ?? "—") 关照 \(spoken.needsCare ? "是" : "否")")
+        print("── 小画（V2）── 模型选「\(spoken.vignette ?? "无")」→ 画「\(vignetteLabel ?? "无")」（距上一次 \(roundsSinceVignette.map(String.init) ?? "—") 轮）")
         #endif
-        await writeOnPage(spoken.text)
+        await writeOnPage(spoken.text, vignette: vignetteLabel)
     }
 
     /// 这一次翻开时他写在纸上的话。翻开后第一次问他时带上，让他知道自己已经开过口；带过就清掉。
@@ -995,7 +1025,8 @@ final class DiaryPageModel {
     }
 
     /// 把魂说的话装配成笔画并开始逐笔写。
-    private func writeOnPage(_ text: String) async {
+    /// - Parameter vignetteLabel: 已经过门控的小画标签（V2）。nil = 这一轮不画。
+    private func writeOnPage(_ text: String, vignette vignetteLabel: String? = nil) async {
         guard let writableArea = writingLayout?.area ?? writableArea else {
             // 界面还没报过尺寸，定不了落点。这属于接线错误而不是运行时状况，
             // 所以如实报「送不出去」而不是硬用一个猜的页面大小——
@@ -1012,10 +1043,12 @@ final class DiaryPageModel {
             // 每轮换种子，落点与手抖才会变。同一轮内重算得到同一结果。
             let composed = try composeReply(
                 text, facing: lastRoundRegion, writableArea: writableArea, glyphSize: glyphSize,
-                seed: HandwritingFeel.defaultSeed &+ replyRound
+                seed: HandwritingFeel.defaultSeed &+ replyRound,
+                vignette: vignetteLabel.flatMap { vignettes?.drawing(for: $0) }
             )
             replyRound &+= 1
             uncoveredCharacters = composed.uncoveredCharacters
+            noteVignette(vignetteLabel, in: composed)
             beginReply(composed.sequence)
             setPhase(.replying)
 
@@ -1087,6 +1120,8 @@ final class DiaryPageModel {
             )
             replyRound &+= 1
             uncoveredCharacters = composed.uncoveredCharacters
+            // 翻页这条路不带小画（V3）：它本来就是挤不下的那一轮，不再往新页上添东西。
+            noteVignette(nil, in: composed)
             beginReply(composed.sequence)
             setPhase(.replying)
         } catch {
@@ -1097,10 +1132,12 @@ final class DiaryPageModel {
 
     /// 装配一段回应：对开时先隔着书脊写在你对面（计划 P3，原型）；没有对开（外屏）、
     /// 或者那一栏已经有字（P4 之前上一轮的回应还留在页上），退回原来的找空位，不压在别的字上。
-    /// - Parameter fallbackAfter: 退回旧排法时挨着哪块字。默认就是 `writing`。
+    /// - Parameters:
+    ///   - fallbackAfter: 退回旧排法时挨着哪块字。默认就是 `writing`。
+    ///   - vignette: 回应边上的小画（V3）。只有按栏写的两条路带它；退回旧排法就不画。
     private func composeReply(
         _ text: String, facing writing: PageRegion?, writableArea: PageRegion, glyphSize: Double,
-        seed: UInt64, fallbackAfter: PageRegion?? = .none
+        seed: UInt64, fallbackAfter: PageRegion?? = .none, vignette: UnitDrawing? = nil
     ) throws -> ComposedReply {
         // 按你写字时那张版面排（合上本子时屏幕已经换了，见 `writingLayout`）。
         let facingColumns = writingLayout.map { $0.columns } ?? self.facingColumns
@@ -1108,7 +1145,8 @@ final class DiaryPageModel {
             do {
                 return try composer.composeAcrossSpine(
                     text, facing: writing, columns: facingColumns,
-                    on: inkMap(writableArea: writableArea, glyphSize: glyphSize, includingFold: false), seed: seed
+                    on: inkMap(writableArea: writableArea, glyphSize: glyphSize, includingFold: false), seed: seed,
+                    vignette: vignette
                 )
             } catch {
                 #if DEBUG
@@ -1120,7 +1158,7 @@ final class DiaryPageModel {
             do {
                 return try composer.composeOnSinglePage(
                     text, below: writing, page: writableArea,
-                    on: inkMap(writableArea: writableArea, glyphSize: glyphSize), seed: seed
+                    on: inkMap(writableArea: writableArea, glyphSize: glyphSize), seed: seed, vignette: vignette
                 )
             } catch {
                 #if DEBUG
@@ -1136,6 +1174,18 @@ final class DiaryPageModel {
             on: inkMap(writableArea: writableArea, glyphSize: glyphSize),
             seed: seed
         )
+    }
+
+    /// 记下这一轮写上纸的回应画没画小画，推进限频计数（V2）。
+    /// 画成了才归位（下一轮离它 1 轮）；没要、或者旁边放不下没画成，都只往后数一轮——没画成的不占名额。
+    private func noteVignette(_ label: String?, in composed: ComposedReply) {
+        if let label, let region = composed.vignetteRegion {
+            vignette = VignetteOnPage(label: label, region: region)
+            roundsSinceVignette = 1
+        } else {
+            vignette = nil
+            roundsSinceVignette = roundsSinceVignette.map { $0 + 1 }
+        }
     }
 
     /// 这一轮是不是被你新落的笔取消了。

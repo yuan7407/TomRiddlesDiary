@@ -73,10 +73,19 @@ nonisolated enum OracleAssembly {
     /// 这个构建发给模型的 system prompt：`SoulSystemPrompt.compose(persona)` + 标签段（`ReplyTagsPrompt`）。
     ///
     /// 抽成一处（2026-12-15，R4）：真实 provider 实测（`LiveOracleProbeTests`）要和 App 用同一份 prompt，
-    /// 否则实测测的不是 App 实际发的东西；追加的提示段（主题 Q1，以后的小画）也只在这里拼。
-    static func systemPrompt(for persona: SoulPersona) -> String {
-        SoulSystemPrompt.compose(persona)
+    /// 否则实测测的不是 App 实际发的东西；追加的提示段（主题 Q1、小画 V2）也只在这里拼。
+    ///
+    /// 小画清单读不出来（打包错误，`VignetteTests` 守着包里一定有）时不加小画段并在 DEBUG 里说清：
+    /// 没有清单就没有笔画可画，再让模型选标签只会白花 token；页面模型那边同样会因为没有清单而一律不画。
+    static func systemPrompt(for persona: SoulPersona, bundle: Bundle = .main) -> String {
+        let base = SoulSystemPrompt.compose(persona)
             + ReplyTagsPrompt.topicSection(PensieveLook.topics, fallback: PensieveLook.fallbackTopic)
+        do {
+            return base + ReplyTagsPrompt.vignetteSection(try VignetteMenu.bundled(in: bundle))
+        } catch {
+            report("读不出小画清单 Vignettes.json（\(error)），这一版不画小画")
+            return base
+        }
     }
 
     /// 打包的人设。开场白（P6）也要用，所以单独给出；读不出来返回 nil 并打日志。

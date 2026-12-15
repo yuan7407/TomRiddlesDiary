@@ -15,6 +15,10 @@
 //
 //  只断言拿到了非空回应，不断言模型说了什么：模型的话是要人读的证据，不是能机器判对错的东西。
 //
+//  2026-12-15（计划 V2）加 `testVignetteProbes`：四句固定测试话各发一次全新请求，看模型在「小画：」那一行选了什么、
+//  本地门控（`VignetteGate`，每句按新启动算、不受限频影响）放不放行。字由引擎排成笔迹、画成 App 发的那种 PNG，
+//  手机识别的字就是原句（真机上写得清楚时就是这样）。记录写到 `LIVE_ORACLE_OUT/C-vignettes.md`。
+//
 import Foundation
 import PencilKit
 @testable import TomRiddlesDiary
@@ -137,24 +141,104 @@ nonisolated final class LiveOracleProbeTests: XCTestCase {
         case .failure(let error):
             lines += ["- 失败：\(error)"]
         }
-        try write(lines.joined(separator: "\n") + "\n", png: snapshot.png)
+        try write(lines.joined(separator: "\n") + "\n", named: "B-doodle.md", pngs: [("B-doodle-cloud-rain.png", snapshot.png)])
 
         let reply = try outcome.get()
         XCTAssertFalse(reply.text.isEmpty)
     }
 
-    private func write(_ markdown: String, png: Data) throws {
+    /// 四句固定测试话：两句明确写到清单里的话题（雨、失眠），一句普通小事，一句截止日期。
+    private let vignetteProbes = [
+        "今天又下雨了，心里也跟着下雨。",
+        "凌晨三点了，还是睡不着。",
+        "今天中午吃了一碗面。",
+        "明天就是截止日期了，我还没开始写。",
+    ]
+
+    @MainActor
+    func testVignetteProbes() async throws {
+        guard environment["LIVE_ORACLE"] == "1" else {
+            throw XCTSkip("真实 provider 实测默认跳过；设 TEST_RUNNER_LIVE_ORACLE=1 才发请求（会花 API 额度）")
+        }
+        guard let endpoint = OracleEndpoint.fromBundle(.main) else {
+            return XCTFail("Debug App 包里读不到端点配置（Config/Secrets.xcconfig 没配 key？），实测发不出去")
+        }
+        let persona = try XCTUnwrap(OracleAssembly.bundledPersona(), "读不到打包的 Persona.json")
+        let systemPrompt = OracleAssembly.systemPrompt(for: persona)
+        let known = Set(try VignetteCatalog.bundled().labels)
+        var lines = [
+            "# V2 实测：模型在「小画：」那一行选了什么（\(ISO8601DateFormatter().string(from: Date())))",
+            "",
+            "- 端点：\(endpoint.descriptionWithoutKey)",
+            "- 人设：\(persona.displayName)；system prompt \(systemPrompt.count) 字，含小画清单：\(systemPrompt.contains("小画清单"))",
+            "- 每句一次全新请求（没有记忆、没有开场白）；门控按新启动算（距上一次：无），清单 \(known.count) 项",
+        ]
+        var pngs: [(String, Data)] = []
+        var replies = 0
+        for (index, sentence) in vignetteProbes.enumerated() {
+            // 引擎把这句排成笔迹，画成 App 发出去的那种图。
+            let laidOut = try GlyphStrokeLayout().layOut(sentence, configuration: GlyphStrokeLayoutConfiguration(
+                glyphSize: 40, lineWidth: 640, lineSpacingRatio: 1.5, origin: CGPoint(x: 40, y: 60)
+            ))
+            let drawing = PageModelFixtures.makeDrawing(polylines: laidOut.polylines)
+            let snapshot = try XCTUnwrap(HandwritingSnapshot.render(drawing), "笔迹画不成图")
+            pngs.append((String(format: "C-live-%d.png", index + 1), snapshot.png))
+            let manner = WritingManner.observe(
+                PenTraceReader().read(drawing), glyphHeight: HandwritingFeel.referenceGlyphHeightInPoints, thresholds: BookFeel.writingManner
+            )
+            let request = OracleRequest(text: sentence, strokeCount: drawing.strokes.count, manner: manner, handwriting: snapshot.png)
+            let transport = RecordingTransport(base: URLSessionOracleTransport(timeout: InteractionSettings.oracleRequest.timeout))
+            let oracle = ChatCompletionsOracle(endpoint: endpoint, systemPrompt: systemPrompt, transport: transport)
+            let started = Date()
+            let outcome: Result<OracleReply, Error>
+            do { outcome = .success(try await oracle.respond(to: request)) } catch { outcome = .failure(error) }
+            lines += [
+                "",
+                "## \(index + 1)．「\(sentence)」",
+                "",
+                "- 用时 \(String(format: "%.1f", Date().timeIntervalSince(started))) 秒，请求 \(transport.exchanges.count) 次；笔迹 \(drawing.strokes.count) 笔，图 \(snapshot.png.count) 字节",
+            ]
+            for (k, exchange) in transport.exchanges.enumerated() {
+                lines += [
+                    "",
+                    "模型原话（第 \(k + 1) 次请求，`ChatCompletionsOracle.firstMessage` 原文）：",
+                    "",
+                    "```",
+                    (try? ChatCompletionsOracle.firstMessage(from: exchange.body)) ?? "（响应里取不出 content）",
+                    "```",
+                ]
+            }
+            switch outcome {
+            case .success(let reply):
+                replies += 1
+                let gated = VignetteGate.decide(label: reply.vignette, needsCare: reply.needsCare, known: known,
+                                                roundsSinceLast: nil, minimumRoundsBetween: VignetteLook.minimumRoundsBetween)
+                lines += [
+                    "",
+                    "- 解析出的小画标签：\(reply.vignette ?? "nil（无）")；关照：\(reply.needsCare ? "是" : "否")",
+                    "- 门控结果：\(gated.map { "画「\($0)」" } ?? "不画")",
+                    "- 上纸的回应：\(reply.text)（含标签字样「小画」：\(reply.text.contains("小画"))）",
+                ]
+            case .failure(let error):
+                lines += ["", "- 失败：\(error)"]
+            }
+        }
+        try write(lines.joined(separator: "\n") + "\n", named: "C-vignettes.md", pngs: pngs)
+        XCTAssertEqual(replies, vignetteProbes.count, "有句子没拿到回应，见 C-vignettes.md")
+    }
+
+    private func write(_ markdown: String, named name: String, pngs: [(String, Data)]) throws {
         if let out = environment["LIVE_ORACLE_OUT"] {
             let folder = URL(fileURLWithPath: out, isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try Data(markdown.utf8).write(to: folder.appendingPathComponent("B-doodle.md"))
+            try Data(markdown.utf8).write(to: folder.appendingPathComponent(name))
         } else {
             print(markdown)
         }
         if let previews = environment["PREVIEW_DIR"] {
             let folder = URL(fileURLWithPath: previews, isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try png.write(to: folder.appendingPathComponent("B-doodle-cloud-rain.png"))
+            for (file, png) in pngs { try png.write(to: folder.appendingPathComponent(file)) }
         }
     }
 }

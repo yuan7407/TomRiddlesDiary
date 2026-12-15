@@ -4,6 +4,7 @@
 //
 //  文件职责：真的把这一页的文字发出去，拿回魂说的一段话（计划 E6d）。
 //  2026-12-15（计划 Q1）：五行回答之后多一行「主题：」，解析好的主题原样透传到 `OracleReply.topic`。
+//  2026-12-15（计划 V2）：再多一行「小画：」，模型选的标签原样透传到 `OracleReply.vignette`（画不画由页面模型门控）。
 //
 //  ── 为什么叫 ChatCompletions 而不是 DeepSeek ──
 //  它实现的是 **OpenAI 的 chat/completions 请求格式**，而那个格式现在是行业事实标准：
@@ -138,7 +139,8 @@ nonisolated struct ChatCompletionsOracle: OracleProvider {
                 continue
             }
             return OracleReply(text: reading.said, heard: reading.heard, mood: reading.mood,
-                               needsCare: reading.needsCare, name: reading.name, topic: reading.topic)
+                               needsCare: reading.needsCare, name: reading.name, topic: reading.topic,
+                               vignette: reading.vignette)
         }
         // 上面的循环两条路径都会 return 或 throw，走不到这里。
         throw OracleFailure.couldNotReach(detail: "重试逻辑走到了不可能的分支")
