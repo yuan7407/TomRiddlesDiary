@@ -11,6 +11,8 @@
 //  要断言的是「问了几次、排了几次、排的参数」，假的把这些如实记下来。
 //  最后一个用例驱动整个 `DiaryPageModel`（夹具照 `ConsentFlowTests`），守住「同意之前写多少轮都不申请」。
 //
+//  2026-12-16：协议删掉了没人调用的 `cancel(id:)`，假中心随之去掉对应的记录。
+//
 import Foundation
 import PencilKit
 @testable import TomRiddlesDiary
@@ -24,7 +26,6 @@ nonisolated final class WritingReminderTests: XCTestCase {
         private let answer: Bool
         private(set) var requestCount = 0
         private(set) var scheduled: [Scheduled] = []
-        private(set) var cancelled: [String] = []
         init(_ state: ReminderPermission, answer: Bool = true) {
             self.state = state
             self.answer = answer
@@ -38,7 +39,6 @@ nonisolated final class WritingReminderTests: XCTestCase {
         func schedule(id: String, body: String, after: TimeInterval) async throws {
             scheduled.append(Scheduled(id: id, body: body, after: after))
         }
-        func cancel(id: String) async { cancelled.append(id) }
     }
     // MARK: ① 还没问过 + 画勾同意 → 弹一次权限弹窗，允许了就排一条
     @MainActor

@@ -8,6 +8,9 @@
 //  · 压不出来时原样的对话不丢；
 //  · 存下来的文件是密文；钥匙不对、文件坏了要报错，**而且不拿空记忆覆盖那个文件**。
 //
+//  2026-12-16（上架就绪集成复审）：压记忆是发给模型服务的请求，没同意（或已撤回）时不压。
+//  压记忆的用例先记下同意，并补一句「没同意时攒够了也不压」。
+//
 
 import CryptoKit
 import XCTest
@@ -92,6 +95,9 @@ nonisolated final class MemoryTests: XCTestCase {
         let memory = SoulMemory(vault: MemoryVault(fileURL: tempFile(), keys: KeyBox()))
         for k in 0 ..< m.verbatimTurns + m.foldBatch { memory.record(turn(k), name: nil) }
 
+        await memory.foldIfNeeded(using: Condenser(result: .success("不该压出来")))
+        XCTAssertNil(memory.remembered.summary, "没同意把日记交给模型服务读，却压了记忆（压记忆本身就是一个请求）")
+        memory.grantSharingConsent(at: Date())
         await memory.foldIfNeeded(using: Condenser(result: .failure(.couldNotReach(detail: "断网"))))
         XCTAssertEqual(memory.remembered.turns.count, m.verbatimTurns + m.foldBatch, "压不出来时一轮都不能丢")
         XCTAssertNil(memory.remembered.summary)
