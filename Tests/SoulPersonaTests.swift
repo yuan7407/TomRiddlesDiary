@@ -15,6 +15,8 @@
 //  四、**组装出来的 prompt 里有「被问起才报名字」和「别人怎么叫你」**（2026-11-19 用户）：
 //     这两段写在人设文件里，改 prompt 时一不小心删掉不会报错，只会让他开口就自报家门、
 //     或者把「my lord」说成是自己下的命令。断言的是用户给的那几条要点，不是措辞。
+//     同日用户又改两处：第一次被问「你是谁」先不报名字、第二次才报（多一轮神秘感）；被叫「汤姆」要看得出反感。
+//     断言这两段在，并且第二次被问的暗号和 App 发的那一行（`OracleRequest.identityAskedNote`）对得上。
 //
 //  ── 恢复记录（H12，2026-11-16）──
 //  这 8 条里的大部分在 `d7b8f70`（删 IP 门禁那次）被一条写得太宽的删除误删，
@@ -96,14 +98,24 @@ nonisolated final class SoulPersonaTests: XCTestCase {
 
     // MARK: system prompt 组装
 
-    /// 打包人设组出来的 prompt：身份被问起才揭露，称呼按用户给的原著要点（2026-11-19）。
+    /// 打包人设组出来的 prompt：身份被问到第二次才揭露，称呼按用户给的原著要点，被叫汤姆要冷（2026-11-19）。
     func testBundledPromptRevealsIdentityOnlyWhenAskedAndKnowsHisNames() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let persona = try SoulPersonaLoader.decode(Data(contentsOf: root.appendingPathComponent("Sources/Resources/Persona.json")))
         let prompt = SoulSystemPrompt.compose(persona)
 
-        // 被问身份才揭露。
-        XCTAssertTrue(prompt.contains("被问起才说"))
+        // 被问身份才揭露，而且第一次被问还不揭露（多一轮神秘感）。
+        XCTAssertTrue(prompt.contains("问到第二次才说"))
+        XCTAssertTrue(prompt.contains("第一次问"))
+        XCTAssertTrue(prompt.contains("还不说名字，多留一轮神秘"))
+        XCTAssertTrue(prompt.contains("这不是拒答，也不许冷场"))
+        XCTAssertTrue(prompt.contains("把问题递回给他"))
+        // 第二次被问的暗号：人设里引的那半句，必须正是 App 在请求里发的那一行的开头，否则他永远认不出第二次。
+        let cue = "他以前问过你一次你是谁"
+        XCTAssertTrue(OracleRequest.identityAskedNote.hasPrefix(cue))
+        XCTAssertTrue(prompt.contains("「\(cue)」"), "人设里没写第二次被问时才报名字")
+        XCTAssertTrue(prompt.contains("这一次才说出你是谁"))
+        XCTAssertTrue(prompt.contains("问你是谁："), "回答格式里少了第七行")
         XCTAssertTrue(prompt.contains("一开始你不说你是谁"))
         XCTAssertTrue(prompt.contains("不报名字"))
         for asked in ["「你是谁」", "「介绍下你自己」"] {
@@ -113,6 +125,9 @@ nonisolated final class SoulPersonaTests: XCTestCase {
         for point in [
             "I am Lord Voldemort", "麻瓜父亲的姓", "不敢说出这个名字",
             "叫你「伏地魔」，你不介意", "很介意", "平庸",
+            // 被叫「汤姆」要看得出反感，和被叫「伏地魔」明显不一样（2026-11-19 用户「需要反感吧」）。
+            "要让他一眼看出来", "被叫「汤姆」时：铁律", "第一个字不许是「在」",
+            "和他叫你「伏地魔」时必须明显不一样", "口气是冷的",
             "my Lord", "the Dark Lord", "Master", "不是你下的命令",
         ] {
             XCTAssertTrue(prompt.contains(point), "称呼要点少了「\(point)」")

@@ -11,6 +11,7 @@
 //
 //  用户 2026-11-18 定：记忆默认开着，不做开关、不做遗忘按钮（先测试）。
 //  2026-11-19：他报过名字也记在这里（`noteIdentityRevealed`），开场提示据此把「？」换成名字，重开也保持。
+//  同日：你问过他一次他是谁也记在这里（`noteIdentityAsked`），下次再问他才报名字（用户「多一轮神秘感」）。
 //
 
 import Foundation
@@ -33,9 +34,9 @@ final class SoulMemory {
     /// 最近一次压记忆的结果（压了几轮、多少字，或者失败的原因）。只在 DEBUG 里，不含日记内容。
     private(set) var lastFold: String?
 
-    /// 纸上 DEBUG 诊断行的记忆那一半：称呼、记得的事多长、原样留着几轮、报没报过名字、上一次压的结果。
+    /// 纸上 DEBUG 诊断行的记忆那一半：称呼、记得的事多长、原样留着几轮、报没报过名字（或问过一次）、上一次压的结果。
     var debugLine: String {
-        "记忆：称呼\(remembered.name.map { "「\($0)」" } ?? "无")｜记得的事 \(remembered.summary?.count ?? 0) 字｜原样 \(remembered.turns.count) 轮｜\(remembered.identityRevealed ? "报过名字" : "没报名字")｜\(lastFold ?? "还没压过")"
+        "记忆：称呼\(remembered.name.map { "「\($0)」" } ?? "无")｜记得的事 \(remembered.summary?.count ?? 0) 字｜原样 \(remembered.turns.count) 轮｜\(remembered.identityRevealed ? "报过名字" : remembered.identityAsked ? "问过一次" : "没报名字")｜\(lastFold ?? "还没压过")"
     }
     #endif
 
@@ -77,6 +78,14 @@ final class SoulMemory {
         remembered.noteIdentityRevealed()
         persist()
     }
+
+    /// 你问了他是谁、他没报名字：记下并存回去。已经记过、或者早就报过名字时不再写文件。
+    func noteIdentityAsked() {
+        guard !remembered.identityAsked, !remembered.identityRevealed else { return }
+        remembered.noteIdentityAsked()
+        persist()
+    }
+
     /// 原样的对话攒够了就请模型压一次。同一时间只压一次；压的时候新来的轮次接在后面，不受影响。
     func foldIfNeeded(using oracle: OracleProvider) async {
         guard !folding, let batch = remembered.turnsToFold else { return }

@@ -28,6 +28,9 @@
 //  2026-11-19：回应多带一项「他这句说出了自己是谁」（`OracleReply.revealedIdentity`），请求多带一项
 //  「他以前报过名字」（`OracleRequest.identityRevealed`）。用户定：他报过名字以后，提示里的「？」换成
 //  「汤姆·里德尔」并一直保持，所以 App 要知道他哪一句报了名字，他自己也要记得已经说过。
+//  同日：用户要「多一轮神秘感」，第一次被问「你是谁」不报名字、第二次才报。回应多带一项「你这句在问他是谁」
+//  （`OracleReply.askedIdentity`），请求多带一项「你问过他一次」（`OracleRequest.identityAsked`）：
+//  每一轮都是新的请求，他自己不知道这是第几次被问，只能由 App 记着告诉他。
 //
 
 import Foundation
@@ -81,11 +84,14 @@ nonisolated struct OracleRequest: Equatable, Sendable {
     /// 要告诉他：最早报名字的那一轮会被压进「他记得的事」，原话就没了；不说的话他可能又装作纸上的「？」，
     /// 而提示上已经印着他的名字。
     let identityRevealed: Bool
+    /// 你以前问过他一次他是谁，他那次没说名字（记在加密记忆里，2026-11-19「多一轮神秘感」）。
+    /// 人设据此分辨第一次和第二次：没有这一行就还不报名字，有了才报。已经报过名字时不再带（见 `userContent`）。
+    let identityAsked: Bool
 
     /// 除了文字和笔数，其余都有默认值，原来只传文字和笔数的调用处不用改。
     init(text: String, strokeCount: Int, manner: WritingManner? = nil, handwriting: Data? = nil,
          history: [OracleTurn] = [], opening: String? = nil, name: String? = nil, summary: String? = nil,
-         identityRevealed: Bool = false) {
+         identityRevealed: Bool = false, identityAsked: Bool = false) {
         self.text = text
         self.strokeCount = strokeCount
         self.manner = manner
@@ -95,10 +101,13 @@ nonisolated struct OracleRequest: Equatable, Sendable {
         self.name = name
         self.summary = summary
         self.identityRevealed = identityRevealed
+        self.identityAsked = identityAsked
     }
 
     /// 「你以前已经告诉过他你是谁」那一行。只说事实，不重复名字：名字怎么说、什么时候说，人设里写着。
     static let identityRevealedNote = "你以前已经告诉过他你是谁了。"
+    /// 「你问过他一次」那一行。开头那半句是人设里认的暗号（Persona.json「问到第二次才说」那段原样引用它，测试守着）。
+    static let identityAskedNote = "他以前问过你一次你是谁，那次你没说名字。"
     /// 发给模型的那段文字（图另外附）。放在 Oracle 层而不是某一个 provider 里，
     /// 是为了以后换供应商时这段话的格式不会分叉。
     ///
@@ -106,11 +115,14 @@ nonisolated struct OracleRequest: Equatable, Sendable {
     /// 没图时：照旧只有他写的字。两种情况下，下笔的样子都另起一行附在后面。
     func userContent(text trimmed: String) -> String {
         var lines: [String] = []
-        // 他自己记下的东西在最前面：称呼、记得的事（K2、K4）、报没报过名字。
+        // 他自己记下的东西在最前面：称呼、记得的事（K2、K4）、报没报过名字、被问过没有。
+        // 报过名字以后「问过一次」就没意义了，只说报过：两句一起说，他会拿不准这次该不该报。
+        let askedButUntold = identityAsked && !identityRevealed
         if let name { lines.append("他让你叫他：\(name)") }
         if let summary { lines.append("你记得的事（更早的对话，你自己记下的）：\(summary)") }
         if identityRevealed { lines.append(Self.identityRevealedNote) }
-        if name != nil || summary != nil || identityRevealed { lines.append("") }
+        if askedButUntold { lines.append(Self.identityAskedNote) }
+        if name != nil || summary != nil || identityRevealed || askedButUntold { lines.append("") }
         // 之前的几轮（原型的顺序）：先知道聊到哪了，再看这一句。
         if !history.isEmpty {
             lines.append("之前的几轮（旧的在前）：")
@@ -153,7 +165,7 @@ nonisolated struct OracleReply: Equatable, Sendable {
     /// 这一层不截断：截断会把一句话砍成半截，比长更糟。约束长度是 prompt 的责任。
     let text: String
 
-    /// 他认出你写的是什么（六行回答的「读到」）。nil = 模型没给这一行；「看不清」是模型自己说认不出。
+    /// 他认出你写的是什么（七行回答的「读到」）。nil = 模型没给这一行；「看不清」是模型自己说认不出。
     var heard: String? = nil
     /// 这句话的分量，四选一：静、轻、重、暖（原型 MOODS）。P9 用它改变笔法；现在只记下来。
     var mood: String? = nil
@@ -163,6 +175,8 @@ nonisolated struct OracleReply: Equatable, Sendable {
     var name: String? = nil
     /// 他在这句回应里说出了自己是谁（「说出名字：是」，2026-11-19）。为真时记进记忆，开场提示的「？」换成名字。
     var revealedIdentity: Bool = false
+    /// 你这一句在问他是谁（「问你是谁：是」，2026-11-19）。他没报名字时记进记忆，下次再问他才报。
+    var askedIdentity: Bool = false
 }
 
 /// 魂接不上的原因。**每一种都必须能对用户说清楚**，所以每种都带一句人话。

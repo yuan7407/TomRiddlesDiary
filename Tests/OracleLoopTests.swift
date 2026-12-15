@@ -15,6 +15,8 @@
 //  二、阶段是 `.soulSilent(具体原因)`，而不是合成的「失败」——三种原因处置不同。
 //
 //  2026-11-19 加一条成功路径：他这一句报了名字，就记进记忆（开场提示的「？」据此换成名字）。
+//  同日再加一条（用户「多一轮神秘感」）：第一次被问他不报名字、记成「问过一次」，提示还是「？」；
+//  第二次被问时请求里带上「问过一次」，他报了名字，提示才换成名字。
 //
 
 import Foundation
@@ -41,6 +43,19 @@ nonisolated final class OracleLoopTests: XCTestCase {
         func respond(to request: OracleRequest) async throws -> OracleReply {
             requests.append(request)
             return OracleReply(text: "汤姆·马沃罗·里德尔。你又是谁？", heard: "你是谁", revealedIdentity: reveals)
+        }
+    }
+
+    /// 照人设行事的假魂：被问「你是谁」时，请求里没有「问过一次」就不报名字，有了才报。记下收到的请求。
+    private final class SecondAskRevealsOracle: OracleProvider, @unchecked Sendable {
+        private(set) var requests: [OracleRequest] = []
+        func respond(to request: OracleRequest) async throws -> OracleReply {
+            requests.append(request)
+            if request.identityAsked {
+                return OracleReply(text: "汤姆·马沃罗·里德尔。你又是谁？", heard: "介绍下你自己",
+                                   revealedIdentity: true, askedIdentity: true)
+            }
+            return OracleReply(text: "我在这些纸页里很久了。你呢？", heard: "你是谁", askedIdentity: true)
         }
     }
 
@@ -100,12 +115,14 @@ nonisolated final class OracleLoopTests: XCTestCase {
     @MainActor
     private func makeModel(
         oracle: OracleProvider?,
-        recognizedText: String? = "今天写了一点东西。"
+        recognizedText: String? = "今天写了一点东西。",
+        memory: SoulMemory = SoulMemory(vault: nil)
     ) -> DiaryPageModel {
         let model = DiaryPageModel(
             recognizer: StubReader(text: recognizedText),
             trigger: fastTrigger,
-            oracle: oracle
+            oracle: oracle,
+            memory: memory
         )
         model.pageAreaChanged(pageArea)
         return model
@@ -239,6 +256,33 @@ nonisolated final class OracleLoopTests: XCTestCase {
         quiet.strokeFinished(makeDrawing())
         await waitUntil("魂开始写") { quiet.phase == .replying }
         XCTAssertFalse(quiet.memory.remembered.identityRevealed, "他没报名字，记忆却说报过了")
+    }
+
+    /// 多一轮神秘感（2026-11-19 用户「『你是谁』『介绍下自己』不要一上来就报名字」）：
+    /// 第一次被问 → 他不报名字，记成「问过一次」，提示还是「？」；
+    /// 第二次被问 → 请求里带上「问过一次」，他报了名字 → 记成报过，提示换成名字。
+    /// 两轮用同一份记忆、两个页面模型（像翻到下一页接着写）。
+    @MainActor
+    func testFirstAskKeepsTheMysteryAndTheSecondAskReveals() async {
+        let oracle = SecondAskRevealsOracle()
+        let memory = SoulMemory(vault: nil)
+        let hidden = SoulHand.Opening.hintText(identityRevealed: false)
+
+        let first = makeModel(oracle: oracle, recognizedText: "你是谁", memory: memory)
+        first.strokeFinished(makeDrawing())
+        await waitUntil("第一次被问，魂开始写") { first.phase == .replying }
+        XCTAssertFalse(memory.remembered.identityRevealed, "第一次被问就算报过名字了")
+        XCTAssertTrue(memory.remembered.identityAsked, "被问过一次，记忆里却没记下")
+        XCTAssertEqual(SoulHand.Opening.hintText(identityRevealed: memory.remembered.identityRevealed), hidden,
+                       "第一次被问提示就换了名字")
+
+        let second = makeModel(oracle: oracle, recognizedText: "介绍下你自己", memory: memory)
+        second.strokeFinished(makeDrawing())
+        await waitUntil("第二次被问，魂开始写") { second.phase == .replying }
+        XCTAssertEqual(oracle.requests.map(\.identityAsked), [false, true], "第二次请求没告诉他被问过一次")
+        XCTAssertTrue(memory.remembered.identityRevealed, "第二次被问报了名字，记忆里却没记下")
+        XCTAssertTrue(SoulHand.Opening.hintText(identityRevealed: memory.remembered.identityRevealed)
+            .contains("「\(SoulHand.Opening.revealedName)」"), "报了名字，提示还是「？」")
     }
 
     /// 界面还没报过页面尺寸时，**不许猜一个页面大小硬写**——猜出来的落点会画到纸外。

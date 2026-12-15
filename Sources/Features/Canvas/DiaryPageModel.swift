@@ -44,6 +44,8 @@
 //  2026-11-19：开场不再替你在右页划那道线（用户要求取消），只写他的两句，提示留在原处。
 //  同日：他哪一句报了名字（`OracleReply.revealedIdentity`）就记进记忆，请求里也带上「他报过名字」；
 //  开场提示据此把「？」换成「汤姆·里德尔」，一直保持（用户「换成汤姆里德尔，一直保持包括重开」）。
+//  同日用户「多一轮神秘感」：你问他是谁、他没报名字（`OracleReply.askedIdentity`），记成「问过一次」，
+//  下一次请求带上（`OracleRequest.identityAsked`），他第二次被问才报名字；提示要等他真报了才换。
 //
 
 import Foundation
@@ -714,7 +716,7 @@ final class DiaryPageModel {
             spoken = try await oracle.respond(to: OracleRequest(
                 text: text, strokeCount: strokeCount, manner: manner, handwriting: handwriting,
                 history: remembered.turns, opening: openingSaid, name: remembered.name, summary: remembered.summary,
-                identityRevealed: remembered.identityRevealed
+                identityRevealed: remembered.identityRevealed, identityAsked: remembered.identityAsked
             ))
         } catch let failure as OracleFailure {
             fallSilent(failure)
@@ -739,7 +741,7 @@ final class DiaryPageModel {
             return
         }
 
-        // 他读到了什么、这句话的分量、要不要关照（R3 六行回答）。读到的那句印在他那页的页脚（P9）。
+        // 他读到了什么、这句话的分量、要不要关照（R3 七行回答）。读到的那句印在他那页的页脚（P9）。
         heard = spoken.heard
         needsCare = spoken.needsCare
         // 开场白只告诉他一次：这一轮已经带过了。
@@ -747,7 +749,13 @@ final class DiaryPageModel {
         // 记下这一轮，下一轮他才接得上话（原型：只有读到了字的轮次才记）；攒够了就请模型压一次（K4）。
         // 他这一句报了名字：记下来，下次翻开提示里的「？」就是他的名字（2026-11-19 用户）。
         // 放在「读到了字才记这一轮」外面：他报名字这件事已经写上纸了，和这一轮记不记无关。
-        if spoken.revealedIdentity { memory.noteIdentityRevealed() }
+        // 你问了他是谁、他没报（第一次被问时人设就是这样）：记成「问过一次」，下次再问他才报。
+        // 判「报了没有」看他实际说了什么，不看第几次：他第一次就报了，提示也照实换。
+        if spoken.revealedIdentity {
+            memory.noteIdentityRevealed()
+        } else if spoken.askedIdentity {
+            memory.noteIdentityAsked()
+        }
         if let you = spoken.heard {
             memory.record(OracleTurn(you: you, him: spoken.text), name: spoken.name)
             Task { [memory] in await memory.foldIfNeeded(using: oracle) }
@@ -762,7 +770,7 @@ final class DiaryPageModel {
     /// 这一次翻开时他写在纸上的话。翻开后第一次问他时带上，让他知道自己已经开过口；带过就清掉。
     private var openingSaid: String?
 
-    /// 他认出你这一轮写的是什么（六行回答的「读到」）。新的一轮成页时清掉。
+    /// 他认出你这一轮写的是什么（七行回答的「读到」）。新的一轮成页时清掉。
     private(set) var heard: String?
     /// 他觉得你需要真人的帮助（「关照：是」）。界面在纸外弹出求助条；你点「知道了」就收起。
     private(set) var needsCare = false

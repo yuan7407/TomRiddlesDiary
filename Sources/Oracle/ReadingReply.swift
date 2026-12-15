@@ -2,18 +2,24 @@
 //  ReadingReply.swift
 //  模块：Oracle（只许 import Foundation，门禁在管）
 //
-//  文件职责：把模型按六行写回来的话拆开（计划 R3，网页原型 RULES 的输出格式，加上 K2 的称呼）：
+//  文件职责：把模型按七行写回来的话拆开（计划 R3，网页原型 RULES 的输出格式，加上 K2 的称呼）：
 //      读到：<他认出你写了什么>
 //      语气：<静 / 轻 / 重 / 暖>
 //      回应：<写在纸上的话>
 //      关照：<是 / 否>
 //      称呼：<你在这一句里告诉他怎么叫你；没有写 无>
 //      说出名字：<他在这句回应里说出了自己是谁时写 是，否则写 否>
+//      问你是谁：<你这一句在问他是谁、叫什么、要他介绍自己时写 是，否则写 否>
 //
 //  第六行是 2026-11-19 加的：他报过名字以后，开场提示里的「？」要换成「汤姆·里德尔」并一直保持，
 //  App 得知道「他哪一句报了名字」。让模型自己报，而不是本地在回应里找名字：他被叫「汤姆」时
 //  也会提到这个名字（「别叫我汤姆」），那不是在介绍自己，本地查字面会误判；模型知道自己这句在做什么。
 //  模型漏了这一行就当没报（提示还是「？」，下次他再说名字时再记），不猜。
+//
+//  第七行是 2026-11-19 同日加的：用户要「多一轮神秘感」——第一次被问「你是谁」他不报名字，第二次才报。
+//  App 得记下「你问过他一次」（存进加密记忆），下一次请求才能告诉他「这是第二次」。
+//  同样让模型自己标：「你是谁」「介绍下你自己」「你叫什么」「who are you」说法太多，本地查字面会漏；
+//  漏了这一行就当没问（下次再问还算第一次，他多神秘一轮），不猜。
 //
 //  为什么要四行而不是只要一句回应：只有「回应」会写上纸；「读到」印在页脚，让你看见他读到了什么
 //  （读错了你一眼就知道是识别的问题，而不是他答非所问）；「语气」改变他下笔的快慢轻重（P9）；
@@ -35,6 +41,8 @@ nonisolated struct ReadingReply: Equatable, Sendable {
     let name: String?
     /// 他在这句回应里说出了自己是谁（「说出名字：是」）。没给这一行时为 false。
     let revealedIdentity: Bool
+    /// 你这一句在问他是谁（「问你是谁：是」）。没给这一行时为 false。
+    let askedIdentity: Bool
     /// 模型有没有按格式回。false 时 `said` 是整段原文。
     let followedFormat: Bool
 
@@ -58,18 +66,20 @@ nonisolated struct ReadingReply: Equatable, Sendable {
         }
         guard let said = fields["回应"]?.trimmingCharacters(in: .whitespacesAndNewlines), !said.isEmpty else {
             return ReadingReply(heard: nil, mood: nil, said: raw.trimmingCharacters(in: .whitespacesAndNewlines),
-                                needsCare: false, name: nil, revealedIdentity: false, followedFormat: false)
+                                needsCare: false, name: nil, revealedIdentity: false, askedIdentity: false,
+                                followedFormat: false)
         }
         let heard = fields["读到"].flatMap { $0.isEmpty ? nil : $0 }
         let mood = fields["语气"].flatMap { value in moods.first { value.contains($0) } }
         let care = fields["关照"].map { $0.hasPrefix("是") } ?? false
         let name = fields["称呼"].flatMap { value in value.isEmpty || noName.contains(value) ? nil : value }
         let revealed = fields["说出名字"].map { $0.hasPrefix("是") } ?? false
+        let asked = fields["问你是谁"].map { $0.hasPrefix("是") } ?? false
         return ReadingReply(heard: heard, mood: mood, said: said, needsCare: care, name: name,
-                            revealedIdentity: revealed, followedFormat: true)
+                            revealedIdentity: revealed, askedIdentity: asked, followedFormat: true)
     }
 
-    private static let keys = ["读到", "语气", "回应", "关照", "称呼", "说出名字"]
+    private static let keys = ["读到", "语气", "回应", "关照", "称呼", "说出名字", "问你是谁"]
 
     /// 「读到：xxx」或「读到:xxx」→ ("读到", "xxx")。
     private static func field(in line: String) -> (String, String)? {

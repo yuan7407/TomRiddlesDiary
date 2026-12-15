@@ -9,6 +9,8 @@
 //  · 存下来的文件是密文；钥匙不对、文件坏了要报错，**而且不拿空记忆覆盖那个文件**；
 //  · 他报过名字（2026-11-19）：只进不退；加密存取后还在；重开后提示叫他的名字；
 //    这一项出现之前存下的旧文件照样读得出，按「没报过」算，原有的称呼和对话一样不少。
+//  · 你问过他一次（同日「多一轮神秘感」）：同样只进不退、加密存取后还在、重开后和「报过名字」一起都还在；
+//    旧文件按「没问过」读。
 //
 
 import CryptoKit
@@ -50,6 +52,16 @@ nonisolated final class MemoryTests: XCTestCase {
         memory.record(turn(1), name: "Harry")
         memory.folded(1, into: "他叫 Harry。")
         XCTAssertTrue(memory.identityRevealed, "记新的一轮、压记忆都不能把它变回去")
+    }
+
+    func testIdentityAskedOnlyGoesOneWay() {
+        var memory = DiaryMemory()
+        XCTAssertFalse(memory.identityAsked, "一开始没人问过他是谁")
+        memory.noteIdentityAsked()
+        memory.record(turn(1), name: nil)
+        memory.folded(1, into: "他问过我是谁。")
+        XCTAssertTrue(memory.identityAsked, "记新的一轮、压记忆都不能把它变回去")
+        XCTAssertFalse(memory.identityRevealed, "问过不等于报过")
     }
 
     // MARK: MemoryVault
@@ -94,6 +106,7 @@ nonisolated final class MemoryTests: XCTestCase {
         try XCTUnwrap(AES.GCM.seal(oldJSON, using: key).combined).write(to: url)
         let loaded = try MemoryVault(fileURL: url, keys: KeyBox(key)).load()
         XCTAssertFalse(loaded.identityRevealed)
+        XCTAssertFalse(loaded.identityAsked)
         XCTAssertEqual(loaded.name, "Harry")
         XCTAssertEqual(loaded.summary, "他写过下雨。")
         XCTAssertEqual(loaded.turns, [OracleTurn(you: "我叫 Harry", him: "Harry。")])
@@ -172,6 +185,31 @@ nonisolated final class MemoryTests: XCTestCase {
         XCTAssertTrue(again.remembered.identityRevealed)
         XCTAssertEqual(again.remembered.turns, [turn(1)], "记下揭露不能动原来的对话")
         XCTAssertTrue(SoulHand.Opening.hintText(identityRevealed: again.remembered.identityRevealed).contains("「汤姆·里德尔」"))
+    }
+
+    /// 两种状态都跨「重开」（新开一个 SoulMemory 读同一个加密文件）：
+    /// 问过一次 → 重开后还算问过、提示还是「？」；之后报了名字 → 重开后两样都在、提示是名字。
+    @MainActor
+    func testAskedOnceAndRevealedBothSurviveARelaunch() throws {
+        let url = tempFile(), keys = KeyBox()
+        let first = SoulMemory(vault: MemoryVault(fileURL: url, keys: keys))
+        first.noteIdentityAsked()
+        XCTAssertNil(try Data(contentsOf: url).range(of: Data("identityAsked".utf8)), "文件里不该有明文")
+
+        let afterAsking = SoulMemory(vault: MemoryVault(fileURL: url, keys: keys))
+        XCTAssertNil(afterAsking.problem)
+        XCTAssertTrue(afterAsking.remembered.identityAsked, "重开后忘了他被问过一次")
+        XCTAssertFalse(afterAsking.remembered.identityRevealed)
+        XCTAssertEqual(SoulHand.Opening.hintText(identityRevealed: afterAsking.remembered.identityRevealed),
+                       SoulHand.Opening.hintText(identityRevealed: false), "只问过一次，提示不该换")
+
+        afterAsking.noteIdentityRevealed()
+        let afterTelling = SoulMemory(vault: MemoryVault(fileURL: url, keys: keys))
+        XCTAssertNil(afterTelling.problem)
+        XCTAssertTrue(afterTelling.remembered.identityAsked)
+        XCTAssertTrue(afterTelling.remembered.identityRevealed, "重开后忘了他报过名字")
+        XCTAssertTrue(SoulHand.Opening.hintText(identityRevealed: afterTelling.remembered.identityRevealed)
+            .contains("「\(SoulHand.Opening.revealedName)」"))
     }
 
     // MARK: 称呼那一行
