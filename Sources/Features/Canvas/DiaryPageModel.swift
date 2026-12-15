@@ -33,7 +33,7 @@
 //  它的用途只是让人从界面上读出发布次数，而那件事测试已经在管了。
 //
 //  ── 2026-12-15：冥想盆（计划 Q 组）──
-//  每一轮写上纸的回应另记进 `archive`（对话历史，加密落盘，只给冥想盆看）；`retire()` 给「删除全部日记」用：
+//  每一轮写上纸的回应另记进 `archive`（对话历史，加密落盘，只给冥想盆看；2026-12-16 起上纸成功之后才记）；`retire()` 给「删除全部日记」用：
 //  删文件之前先让这一页停下，不让还在路上的那一轮把旧记忆写回去。
 //
 //  ── 2026-12-15：回应边上的小画（计划 V 组，决策 99）──
@@ -835,9 +835,6 @@ final class DiaryPageModel {
             return
         }
 
-        // 冥想盆的对话历史（Q1）：每一轮写上纸的回应都记一条，包括「看不清」那一轮——那也是对话的一部分，
-        // 而且只在本机。和下面的记忆不同，历史从不发给模型，压记忆也不删它（见 `SoulArchive` 文件头）。
-        archive.record(ArchivedTurn(date: Date(), heard: spoken.heardOnPage, him: spoken.text, topic: spoken.topic))
         // 他读到了什么、这句话的分量、要不要关照（R3 七行回答）。读到的那句印在他那页的页脚（P9）。
         heard = spoken.heardOnPage
         needsCare = spoken.needsCare
@@ -871,7 +868,13 @@ final class DiaryPageModel {
         print("── 魂 ── 读到「\(spoken.heard ?? "—")」 语气 \(spoken.mood ?? "—") 关照 \(spoken.needsCare ? "是" : "否")")
         print("── 小画（V2）── 模型选「\(spoken.vignette ?? "无")」→ 画「\(vignetteLabel ?? "无")」（距上一次 \(roundsSinceVignette.map(String.init) ?? "—") 轮）")
         #endif
-        await writeOnPage(spoken.text, vignette: vignetteLabel)
+        // 冥想盆的对话历史（Q1）：每一轮写上纸的回应都记一条，包括「看不清」那一轮——那也是对话的一部分，
+        // 而且只在本机。和上面的记忆不同，历史从不发给模型，压记忆也不删它（见 `SoulArchive` 文件头）。
+        // 上纸成功之后才记（2026-12-16 converge 评审）：排版失败时纸上印的是「魂这次没能回应」，
+        // 冥想盆里就不能有一条纸上从没出现过的「他回了」。
+        if await writeOnPage(spoken.text, vignette: vignetteLabel) {
+            archive.record(ArchivedTurn(date: Date(), heard: spoken.heardOnPage, him: spoken.text, topic: spoken.topic))
+        }
     }
 
     /// 这一次翻开时他写在纸上的话。翻开后第一次问他时带上，让他知道自己已经开过口；带过就清掉。
@@ -1149,13 +1152,14 @@ final class DiaryPageModel {
 
     /// 把魂说的话装配成笔画并开始逐笔写。
     /// - Parameter vignetteLabel: 已经过门控的小画标签（V2）。nil = 这一轮不画。
-    private func writeOnPage(_ text: String, vignette vignetteLabel: String? = nil) async {
+    /// - Returns: 真的开始往纸上写了（含翻页后写）就是 true；落不了笔、已如实报失败时是 false。
+    private func writeOnPage(_ text: String, vignette vignetteLabel: String? = nil) async -> Bool {
         guard let writableArea = writingLayout?.area ?? writableArea else {
             // 界面还没报过尺寸，定不了落点。这属于接线错误而不是运行时状况，
             // 所以如实报「送不出去」而不是硬用一个猜的页面大小——
             // 猜出来的落点会把回应画到纸外。
             fallSilent(.couldNotReach(detail: "页面尺寸未知"))
-            return
+            return false
         }
 
         // 字号：用配置里的参考字高。E9c 的估算已经能跑但实测偏 2–2.5 倍，
@@ -1193,15 +1197,17 @@ final class DiaryPageModel {
             \(composed.uncoveredCharacters.isEmpty ? "" : "⚠️ 写不出来的字：\(String(composed.uncoveredCharacters))")
             """)
             #endif
+            return true
         } catch ReplyPlacementFailure.noRoomOnThisPage {
             // 这一页放不下了 → 翻页，在新的一页上写（计划 E3f，决策 33）。
             //
             // 翻页的判据就是这里：**落点决策找不到空位**。
             // 不用「occupancy 超过百分之几」那种判据——真正要紧的不是纸上有多少墨，
             // 而是「这段话还放得下吗」，而一段 30 字和一段 3 字的回应对空间的要求差很多。
-            await turnPageAndWrite(text)
+            return await turnPageAndWrite(text)
         } catch {
             fallSilent(.couldNotReach(detail: String(describing: error)))
+            return false
         }
     }
 
@@ -1210,7 +1216,8 @@ final class DiaryPageModel {
     /// 只试一次就翻一次页。**不循环重试**：如果一段回应在一张全新的空白纸上
     /// 都放不下，那它长得离谱，翻一百页也一样——循环只会翻出一叠空白页。
     /// 那种情况如实报错。
-    private func turnPageAndWrite(_ text: String) async {
+    /// - Returns: 在新的一页上开始写了就是 true；新页上也落不了笔（已如实报）是 false。
+    private func turnPageAndWrite(_ text: String) async -> Bool {
         // 当前这段（如果有）先定格在旧页上，别跟着翻过去。
         settleCurrentReply()
 
@@ -1230,7 +1237,7 @@ final class DiaryPageModel {
 
         guard let writableArea = writingLayout?.area ?? writableArea else {
             fallSilent(.couldNotReach(detail: "页面尺寸未知"))
-            return
+            return false
         }
         let glyphSize = HandwritingFeel.referenceGlyphHeightInPoints
 
@@ -1247,9 +1254,11 @@ final class DiaryPageModel {
             noteVignette(nil, in: composed)
             beginReply(composed.sequence)
             setPhase(.replying)
+            return true
         } catch {
             // 一张空白纸都放不下，说明这段话长得离谱。如实报，不再翻页。
             fallSilent(.couldNotReach(detail: "翻到新一页也放不下这段回应：\(error)"))
+            return false
         }
     }
 

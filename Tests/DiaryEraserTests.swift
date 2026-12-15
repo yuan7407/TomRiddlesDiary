@@ -11,6 +11,8 @@
 //  为什么分开（2026-12-15 实测）：按 `CODE_SIGNING_ALLOWED=NO` 构建的测试宿主没有钥匙串权限，
 //  模拟器上每一次钥匙串调用都返回 -34018（errSecMissingEntitlement）。那条测试在这种构建里如实跳过（XCTSkip，写明原因），
 //  签过名的构建（Xcode 直接运行、真机）上会真跑。
+//  2026-12-16 真跑过：模拟器上用本地临时签名（`CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual`，
+//  不需要开发者账号）构建，`-only-testing:TomRiddlesDiaryTests/DiaryEraserTests`，这条在 iPhone Duo 与 iPhone 17 上都通过。
 //
 import CryptoKit
 import XCTest

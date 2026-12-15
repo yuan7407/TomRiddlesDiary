@@ -19,6 +19,10 @@
 //  本地门控（`VignetteGate`，每句按新启动算、不受限频影响）放不放行。字由引擎排成笔迹、画成 App 发的那种 PNG，
 //  手机识别的字就是原句（真机上写得清楚时就是这样）。记录写到 `LIVE_ORACLE_OUT/C-vignettes.md`。
 //
+//  2026-12-16（converge 评审）：涂鸦实测抽成 `probeDoodle`，用最终的 system prompt（含主题段与小画清单）重跑；
+//  另加 `testDoodleWithGarbledDeviceText`：同一张云雨图，手机识别给了一串乱码字，记录写到 `B-doodle-garbled.md`。
+//  记录里多写主题与小画两行，看画一团雨云时模型会不会顺带选「雨」。
+//
 import Foundation
 import PencilKit
 @testable import TomRiddlesDiary
@@ -61,6 +65,19 @@ nonisolated final class LiveOracleProbeTests: XCTestCase {
 
     @MainActor
     func testDoodleIsSeenFromTheImageAlone() async throws {
+        // 手机没认出字（真机上画画时常见）：文字部分为空，只有图。
+        try await probeDoodle(deviceText: "", title: "R4 实测：只凭图认出画", file: "B-doodle.md")
+    }
+
+    /// 识别器把画认成了乱码字（缺语言模型时它返回垃圾而不是 nil，见 MEMORY 风险「识别准确率」）：
+    /// 看模型会不会被这串字带偏、把画当字照抄。乱码是照那类垃圾的样子写的（字母、数字与斜杠），不是真机读数。
+    @MainActor
+    func testDoodleWithGarbledDeviceText() async throws {
+        try await probeDoodle(deviceText: "cs 1//1/ ///", title: "R4 实测：识别器给了乱码字时还认不认得出画", file: "B-doodle-garbled.md")
+    }
+
+    @MainActor
+    private func probeDoodle(deviceText: String, title: String, file: String) async throws {
         guard environment["LIVE_ORACLE"] == "1" else {
             throw XCTSkip("真实 provider 实测默认跳过；设 TEST_RUNNER_LIVE_ORACLE=1 才发请求（会花 API 额度）")
         }
@@ -80,9 +97,8 @@ nonisolated final class LiveOracleProbeTests: XCTestCase {
             glyphHeight: HandwritingFeel.referenceGlyphHeightInPoints,
             thresholds: BookFeel.writingManner
         )
-        // 手机没认出字（真机上画画时就是这样）：文字部分为空，只有图。
-        let request = OracleRequest(text: "", strokeCount: drawing.strokes.count, manner: manner, handwriting: snapshot.png)
-        let requestText = request.userContent(text: "")
+        let request = OracleRequest(text: deviceText, strokeCount: drawing.strokes.count, manner: manner, handwriting: snapshot.png)
+        let requestText = request.userContent(text: deviceText)
 
         let transport = RecordingTransport(base: URLSessionOracleTransport(timeout: InteractionSettings.oracleRequest.timeout))
         let oracle = ChatCompletionsOracle(endpoint: endpoint, systemPrompt: systemPrompt, transport: transport)
@@ -93,15 +109,16 @@ nonisolated final class LiveOracleProbeTests: XCTestCase {
 
         // 证据先写下来（失败也写），再断言。
         var lines = [
-            "# R4 实测：只凭图认出画（\(ISO8601DateFormatter().string(from: started))）",
+            "# \(title)（\(ISO8601DateFormatter().string(from: started))）",
             "",
             "- 端点：\(endpoint.descriptionWithoutKey)",
-            "- 人设：\(persona.displayName)；system prompt \(systemPrompt.count) 字，含「云」：\(systemPrompt.contains("云"))，含「雨」：\(systemPrompt.contains("雨"))",
+            "- 人设：\(persona.displayName)；system prompt \(systemPrompt.count) 字，含「云」：\(systemPrompt.contains("云"))，含「雨」：\(systemPrompt.contains("雨"))，含小画清单：\(systemPrompt.contains("小画清单"))",
+            "- 手机识别的字（`OracleRequest.text`）：\(deviceText.isEmpty ? "（空）" : "「\(deviceText)」")",
             "- 笔迹：\(drawing.strokes.count) 笔（4 道云弧 + 1 道云底 + 12 道斜雨线），图 \(snapshot.png.count) 字节，见 previews/B-doodle-cloud-rain.png",
             "- WritingManner.observe：\(manner.map { "\($0.shape)" } ?? "nil")（isWorthMentioning = \(manner?.isWorthMentioning ?? false)，所以请求里没有「下笔的样子」那一行）",
             "- 用时：\(String(format: "%.1f", seconds)) 秒，请求 \(transport.exchanges.count) 次",
             "",
-            "## 请求的文字部分（`OracleRequest.userContent(text: \"\")` 原文）",
+            "## 请求的文字部分（`OracleRequest.userContent(text:)` 原文）",
             "",
             "```",
             requestText,
@@ -136,12 +153,12 @@ nonisolated final class LiveOracleProbeTests: XCTestCase {
                 "- 记进记忆：\(reply.heardOnPage?.forMemory ?? "（不记）")",
                 "- 页脚：\(reply.heardOnPage.map { HeardLine.text(for: $0) } ?? "（不印）")",
                 "- 回应（上纸）：\(reply.text)",
-                "- 语气：\(reply.mood ?? "nil")；关照：\(reply.needsCare)",
+                "- 语气：\(reply.mood ?? "nil")；关照：\(reply.needsCare)；主题：\(reply.topic ?? "nil")；小画：\(reply.vignette ?? "nil（无）")",
             ]
         case .failure(let error):
             lines += ["- 失败：\(error)"]
         }
-        try write(lines.joined(separator: "\n") + "\n", named: "B-doodle.md", pngs: [("B-doodle-cloud-rain.png", snapshot.png)])
+        try write(lines.joined(separator: "\n") + "\n", named: file, pngs: [("B-doodle-cloud-rain.png", snapshot.png)])
 
         let reply = try outcome.get()
         XCTAssertFalse(reply.text.isEmpty)
