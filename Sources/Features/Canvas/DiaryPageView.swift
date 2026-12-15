@@ -35,6 +35,9 @@
 //  但网页原型定了「字不会被删掉，只会沉进纸里」（决策 80），那一步不再做。
 //  回应层不接受点击，否则它会挡住下面的纸让人写不了字。
 //
+//  2026-12-15 文案改为 String Catalog 本地化（上架就绪）：页底提示的后缀用 `String(localized:)`，
+//  `.accessibilityLabel("日记页")` 这类 SwiftUI 字面量本来就会被抽进 `Localizable.xcstrings`。
+//
 
 import PencilKit
 import SwiftUI
@@ -357,7 +360,8 @@ struct DiaryPageView: View {
     private func soulSilentNotice(_ failure: OracleFailure) -> String {
         var sentence = failure.sentenceForReader
         if !model.uncoveredCharacters.isEmpty {
-            sentence += "（另外这段里有写不出来的字：\(String(model.uncoveredCharacters))）"
+            sentence += String(localized: "（另外这段里有写不出来的字：\(String(model.uncoveredCharacters))）",
+                               comment: "页底提示的后缀：回应里有没有笔顺数据的字，冒号后是那些字")
         }
         return sentence
     }

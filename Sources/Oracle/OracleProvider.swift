@@ -25,6 +25,9 @@
 //  没有任何一种失败可以返回一段编出来的文字冒充成功（`AGENTS.md`：降级路径必须明确、
 //  不得伪装成功）。所以这里抛错，由界面用世界观内的说法如实告诉用户。
 //
+//  2026-12-15 文案改为 String Catalog 本地化（上架就绪）：`sentenceForReader` 跟随系统语言取中 / 英；
+//  发给模型的提示词（`userContent`）不本地化，那是给模型读的，不是给用户看的。
+//
 
 import Foundation
 
@@ -178,13 +181,15 @@ nonisolated enum OracleFailure: Error, Equatable, Sendable {
     var sentenceForReader: String {
         switch self {
         case .notConfigured:
-            "这本日记还没有连上能回应你的那一半。你写的字都在，只是暂时没有人读。"
+            String(localized: "这本日记还没有连上能回应你的那一半。你写的字都在，只是暂时没有人读。",
+                   comment: "页底提示：魂没有配置（正式版还没有后端）")
         case .nothingToSay:
-            "这一页没读出字来，所以没什么可回的。"
+            String(localized: "这一页没读出字来，所以没什么可回的。", comment: "页底提示：这一轮没识别出文字")
         case .couldNotReach:
-            "这一次没能把你写的话送出去。纸留着，可以再试。"
+            String(localized: "这一次没能把你写的话送出去。纸留着，可以再试。", comment: "页底提示：请求失败")
         case .brokeCharacter:
-            "这一次的回应不像是从这本日记里来的，所以没有写上去。纸留着。"
+            String(localized: "这一次的回应不像是从这本日记里来的，所以没有写上去。纸留着。",
+                   comment: "页底提示：回应里漏出了模型身份，没写上去")
         }
     }
 }

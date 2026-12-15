@@ -10,6 +10,8 @@
 //  **没有真机复核**。长度凡是写「原型单位」的，乘 `PaperLook.pointsPerPrototypeUnit` 换成页面点；
 //  写「字高」的是字高的比例，和引擎的单位契约（决策 25）一致。
 //
+//  2026-12-15 文案改为 String Catalog 本地化（上架就绪）：`Opening.hintText` 跟随系统语言取中 / 英。
+//
 
 import Foundation
 
@@ -91,8 +93,10 @@ nonisolated enum SoulHand {
         static let hintBelowLine: Double = 44
         static let hintDelay: TimeInterval = 5.5
         static let hintFade: TimeInterval = 1
-        /// 系统说的话，不进人设。
-        static let hintText = "在这一页上手写。停笔，他会读。"
+        /// 系统说的话，不进人设。跟随系统语言（中 / 英，`Localizable.xcstrings`）：
+        /// `PrintedNotice` 用 `Text(String)` 逐字显示，不会替你查翻译，所以在这里取本地化后的字符串。
+        static let hintText = String(localized: "在这一页上手写。停笔，他会读。",
+                                     comment: "开场提示，印在他那两句下面；告诉用户手写、停笔后他会读")
         /// 外屏只有一页时（计划 S6）：线画在他那两句下面隔多远（原型单位），线最长占页宽的多少。
         /// 原型没有单页的版式。隔 150（约 160 点）是给你写称呼留的地方：2026-11-18 真机上用手指写「我叫Tom」
         /// 一行就有一百来点高，原来隔 70 时字压到了线上（用户「留给人写自己称呼的地方又太小了」）。
