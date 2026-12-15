@@ -14,6 +14,9 @@
 //  压印的样子：先在右下偏一点的位置印一道白色亮边，再在上面压灰褐色的墨（原型 `printed()`）。
 //  定位按**基线**，和原型一致；SwiftUI 的 Text 只能按框定位，所以页眉页码用 Canvas 画、量出基线再放。
 //
+//  2026-12-15 文案改为 String Catalog 本地化（上架就绪）：「他读到的是」那一行跟随系统语言取中 / 英。
+//  页眉日期与页码仍印中文数字（`ChineseNumerals`），那是既有设计，不随系统语言变。
+//
 
 import CoreText
 import SwiftUI
@@ -164,7 +167,8 @@ struct HeardLine: View {
                 ? p.outerMargin * unit
                 : (spread.fold?.right ?? 0) + p.heardInsetFromFold * unit
             let baseline = size.height - safeBottom - p.heardBaselineFromBottom * unit
-            PrintedType.draw("他读到的是：「\(shown)」", style: p.heard, x: x, baseline: baseline, anchor: .leading, in: &context)
+            let line = String(localized: "他读到的是：「\(shown)」", comment: "他那页页脚：他读到的你写的话")
+            PrintedType.draw(line, style: p.heard, x: x, baseline: baseline, anchor: .leading, in: &context)
         }
         .allowsHitTesting(false)
     }

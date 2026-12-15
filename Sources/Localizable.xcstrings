@@ -1,0 +1,324 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "他的记忆打不开了：钥匙串出错（%d）。旧的记忆没有被删，也不会被覆盖。" : {
+      "comment" : "记忆报错：钥匙串出错，括号里是系统错误码",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "His memory can't be opened: keychain error (%d). The old memory hasn't been deleted and won't be overwritten."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他的记忆打不开了：钥匙串出错（%d）。旧的记忆没有被删，也不会被覆盖。"
+          }
+        }
+      }
+    },
+    "他的记忆打不开了：钥匙串里找不到钥匙。旧的记忆没有被删，也不会被覆盖。" : {
+      "comment" : "记忆报错：钥匙串里没有钥匙",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "His memory can't be opened: the key is missing from the keychain. The old memory hasn't been deleted and won't be overwritten."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他的记忆打不开了：钥匙串里找不到钥匙。旧的记忆没有被删，也不会被覆盖。"
+          }
+        }
+      }
+    },
+    "他的记忆读不出来了（%@）。旧的记忆没有被删，也不会被覆盖。" : {
+      "comment" : "记忆报错：文件解不开，括号里是技术原因",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "His memory can't be read (%@). The old memory hasn't been deleted and won't be overwritten."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他的记忆读不出来了（%@）。旧的记忆没有被删，也不会被覆盖。"
+          }
+        }
+      }
+    },
+    "他读到的是：「%@」" : {
+      "comment" : "他那页页脚：他读到的你写的话",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "He read: “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他读到的是：「%@」"
+          }
+        }
+      }
+    },
+    "在任何地方，用手指或笔，跟「汤姆·里德尔」对话。\n停笔，他会读。" : {
+      "comment" : "开场提示（他报过名字以后），印在他那两句下面；告诉用户哪里都能写、停笔后他会读",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anywhere, with a finger or a pen, talk to “Tom Riddle”.\nStop, and he will read."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在任何地方，用手指或笔，跟「汤姆·里德尔」对话。\n停笔，他会读。"
+          }
+        }
+      }
+    },
+    "在任何地方，用手指或笔，跟「？」对话。\n停笔，他会读。" : {
+      "comment" : "开场提示（他还没报名字），印在他那两句下面；「？」是他，名字先不说",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anywhere, with a finger or a pen, talk to “?”.\nStop, and he will read."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在任何地方，用手指或笔，跟「？」对话。\n停笔，他会读。"
+          }
+        }
+      }
+    },
+    "日记之魂正在逐笔写下回应" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The diary's soul is writing a reply, stroke by stroke"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日记之魂正在逐笔写下回应"
+          }
+        }
+      }
+    },
+    "日记页" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diary page"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日记页"
+          }
+        }
+      }
+    },
+    "旧页，第 %lld 页" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Old page, page %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旧页，第 %lld 页"
+          }
+        }
+      }
+    },
+    "知道了" : {
+      "comment" : "求助条上的关闭按钮",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "知道了"
+          }
+        }
+      }
+    },
+    "翻开" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "翻开"
+          }
+        }
+      }
+    },
+    "翻开这本日记" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens this diary"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "翻开这本日记"
+          }
+        }
+      }
+    },
+    "这一次没能把你写的话送出去。纸留着，可以再试。" : {
+      "comment" : "页底提示：请求失败",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your words couldn't be sent this time. The page stays; you can try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一次没能把你写的话送出去。纸留着，可以再试。"
+          }
+        }
+      }
+    },
+    "这一次的回应不像是从这本日记里来的，所以没有写上去。纸留着。" : {
+      "comment" : "页底提示：回应里漏出了模型身份，没写上去",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This reply didn't seem to come from this diary, so it wasn't written down. The page stays."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一次的回应不像是从这本日记里来的，所以没有写上去。纸留着。"
+          }
+        }
+      }
+    },
+    "这一轮没能记下来（%@）。" : {
+      "comment" : "记忆报错：写不进去，括号里是技术原因",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This round couldn't be remembered (%@)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一轮没能记下来（%@）。"
+          }
+        }
+      }
+    },
+    "这一页没读出字来，所以没什么可回的。" : {
+      "comment" : "页底提示：这一轮没识别出文字",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No words could be read on this page, so there is nothing to answer."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一页没读出字来，所以没什么可回的。"
+          }
+        }
+      }
+    },
+    "这本日记还没有连上能回应你的那一半。你写的字都在，只是暂时没有人读。" : {
+      "comment" : "页底提示：魂没有配置（正式版还没有后端）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This diary isn't yet connected to the half that can answer you. Everything you wrote is still here; for now, no one is reading it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这本日记还没有连上能回应你的那一半。你写的字都在，只是暂时没有人读。"
+          }
+        }
+      }
+    },
+    "这段话不是日记写的。如果你现在很难受，可以找真人说话：中国大陆心理援助热线 12356；有危险时拨 120。" : {
+      "comment" : "求助条正文：印刷体，系统说的；号码是给真人打的",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This was not written by the diary. If you are struggling right now, you can talk to a real person: the Mainland China psychological support hotline 12356; in danger, call 120."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这段话不是日记写的。如果你现在很难受，可以找真人说话：中国大陆心理援助热线 12356；有危险时拨 120。"
+          }
+        }
+      }
+    },
+    "（另外这段里有写不出来的字：%@）" : {
+      "comment" : "页底提示的后缀：回应里有没有笔顺数据的字，冒号后是那些字",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (Some characters in this reply couldn't be written: %@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（另外这段里有写不出来的字：%@）"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

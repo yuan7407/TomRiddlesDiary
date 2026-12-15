@@ -13,6 +13,7 @@
 //  2026-11-19：开场那道线按用户要求取消，线的形状常量删掉；提示仍放在原来线下的位置，
 //  提示文案改成「在任何地方……跟「？」对话」（理由见 `Opening`）。
 //  同日用户补完：他报过名字以后，提示里的「？」换成「汤姆·里德尔」，一直保持（`Opening.hintText(identityRevealed:)`）。
+//  2026-12-15 文案改为 String Catalog 本地化（上架就绪）：`Opening.hintText` 跟随系统语言取中 / 英。
 //
 
 import Foundation
@@ -95,23 +96,32 @@ nonisolated enum SoulHand {
         /// 提示翻开约 6 秒后淡出来（原型 smooth(5.5, 6.5)）。
         static let hintDelay: TimeInterval = 5.5
         static let hintFade: TimeInterval = 1
-        /// 系统说的话，不进人设。
+        /// 系统说的话，不进人设。跟随系统语言（中 / 英，`Localizable.xcstrings`）：
+        /// `PrintedNotice` 用 `Text(String)` 逐字显示，不会替你查翻译，所以在这里取本地化后的字符串。
+        /// `bundle` 只给测试用：模拟器默认英文，测试要分别拿中文、英文两版。
         ///
         /// 2026-11-19 用户改：不说「在这一页写」（画布本来就是整张纸，哪里都能写），
         /// 也不说出他是谁——一开始只叫他「？」，他被问到第二次才报名字（见 Persona.json）。
         /// 他报过名字以后（记在加密记忆里，`DiaryMemory.identityRevealed`），「？」换成他的名字，
         /// 之后一直是名字，重开 App 也是（用户原话「换成汤姆里德尔，一直保持包括重开」）。
         /// 分两行：一行放不下对开右页和外屏（约 26 个字、四百来点宽）。
-        static func hintText(identityRevealed: Bool) -> String {
-            "在任何地方，用手指或笔，跟「\(identityRevealed ? revealedName : hiddenName)」对话。\n停笔，他会读。"
+        /// 两种状态各是一整句、各占一个 catalog 键，不拼插值：英文里名字前后的引号和语序跟中文不一样，
+        /// 整句翻译才写得自然。中文那句的名字就是 `hiddenName` / `revealedName`（测试守着）。
+        static func hintText(identityRevealed: Bool, bundle: Bundle = .main) -> String {
+            identityRevealed
+                ? String(localized: "在任何地方，用手指或笔，跟「汤姆·里德尔」对话。\n停笔，他会读。", bundle: bundle,
+                         comment: "开场提示（他报过名字以后），印在他那两句下面；告诉用户哪里都能写、停笔后他会读")
+                : String(localized: "在任何地方，用手指或笔，跟「？」对话。\n停笔，他会读。", bundle: bundle,
+                         comment: "开场提示（他还没报名字），印在他那两句下面；「？」是他，名字先不说")
         }
-        /// 揭露前提示里怎么叫他。
+        /// 揭露前提示里怎么叫他（中文那句）。
         static let hiddenName = "？"
-        /// 揭露后提示里怎么叫他。带间隔号，和 Persona.json 的 `displayName` 同一个写法（测试守着两处一致）；
+        /// 揭露后提示里怎么叫他（中文那句）。带间隔号，和 Persona.json 的 `displayName` 同一个写法（测试守着两处一致）；
         /// 用户原话写的是「汤姆里德尔」，按中文译名惯例加了间隔号。
         /// 换上名字后第一行长 5 个字：用 CoreText 按打包的思源宋体子集、`PaperLook.Printed.openingHint`
         /// 的字号与字距量过，从 294 点变成 363 点。对开时提示中点 x≈693，两边约 512–875：
         /// 右边越过安全区边线（867）约 8 点，仍在屏幕（951）以内；外屏 466 点宽放得下。**没有真机看过。**
+        /// 英文那句的宽度没有量过，**没有真机看过**。
         static let revealedName = "汤姆·里德尔"
         /// 外屏只有一页时（计划 S6）：提示在他那两句下面隔多远（原型单位），横向居中。原型没有单页的版式。
         /// 194 = 原来的线隔 150 + 线下 44。隔 150（约 160 点）是给你写称呼留的地方：2026-11-18 真机上用手指写「我叫Tom」

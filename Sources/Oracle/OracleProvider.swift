@@ -31,6 +31,8 @@
 //  同日：用户要「多一轮神秘感」，第一次被问「你是谁」不报名字、第二次才报。回应多带一项「你这句在问他是谁」
 //  （`OracleReply.askedIdentity`），请求多带一项「你问过他一次」（`OracleRequest.identityAsked`）：
 //  每一轮都是新的请求，他自己不知道这是第几次被问，只能由 App 记着告诉他。
+//  2026-12-15 文案改为 String Catalog 本地化（上架就绪）：`sentenceForReader` 跟随系统语言取中 / 英；
+//  发给模型的提示词（`userContent`）不本地化，那是给模型读的，不是给用户看的。
 //
 
 import Foundation
@@ -207,13 +209,15 @@ nonisolated enum OracleFailure: Error, Equatable, Sendable {
     var sentenceForReader: String {
         switch self {
         case .notConfigured:
-            "这本日记还没有连上能回应你的那一半。你写的字都在，只是暂时没有人读。"
+            String(localized: "这本日记还没有连上能回应你的那一半。你写的字都在，只是暂时没有人读。",
+                   comment: "页底提示：魂没有配置（正式版还没有后端）")
         case .nothingToSay:
-            "这一页没读出字来，所以没什么可回的。"
+            String(localized: "这一页没读出字来，所以没什么可回的。", comment: "页底提示：这一轮没识别出文字")
         case .couldNotReach:
-            "这一次没能把你写的话送出去。纸留着，可以再试。"
+            String(localized: "这一次没能把你写的话送出去。纸留着，可以再试。", comment: "页底提示：请求失败")
         case .brokeCharacter:
-            "这一次的回应不像是从这本日记里来的，所以没有写上去。纸留着。"
+            String(localized: "这一次的回应不像是从这本日记里来的，所以没有写上去。纸留着。",
+                   comment: "页底提示：回应里漏出了模型身份，没写上去")
         }
     }
 }

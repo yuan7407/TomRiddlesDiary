@@ -148,9 +148,10 @@
 				};
 			};
 			buildConfigurationList = 2F90C5873011F42E000B2DC2 /* Build configuration list for PBXProject "TomRiddlesDiary" */;
-			developmentRegion = "zh-Hans";
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				en,
 				"zh-Hans",
 				Base,
 			);

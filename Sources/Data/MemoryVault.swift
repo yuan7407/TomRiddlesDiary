@@ -12,6 +12,9 @@
 //  · 文件在、却读不出来（钥匙丢了、文件坏了、格式变了）= 错，原样抛出去，由调用方显示出来，
 //    **而且调用方不能拿空记忆把那个文件覆盖掉**——那等于悄悄删了用户的东西。
 //
+//  2026-12-15 文案改为 String Catalog 本地化（上架就绪）：`MemoryVaultError.sentence` 跟随系统语言取中 / 英；
+//  括号里的错误码与技术原因照旧原样插进去（只用于定位，不含日记内容）。
+//
 
 import CryptoKit
 import Foundation
@@ -37,10 +40,17 @@ nonisolated enum MemoryVaultError: Error, Equatable, Sendable {
     /// 显示在纸上的那句话（印刷体，系统说的）。不含任何日记内容。
     var sentence: String {
         switch self {
-        case .keyMissing: "他的记忆打不开了：钥匙串里找不到钥匙。旧的记忆没有被删，也不会被覆盖。"
-        case .keychain(let status): "他的记忆打不开了：钥匙串出错（\(status)）。旧的记忆没有被删，也不会被覆盖。"
-        case .unreadable(let detail): "他的记忆读不出来了（\(detail)）。旧的记忆没有被删，也不会被覆盖。"
-        case .unwritable(let detail): "这一轮没能记下来（\(detail)）。"
+        case .keyMissing:
+            String(localized: "他的记忆打不开了：钥匙串里找不到钥匙。旧的记忆没有被删，也不会被覆盖。",
+                   comment: "记忆报错：钥匙串里没有钥匙")
+        case .keychain(let status):
+            String(localized: "他的记忆打不开了：钥匙串出错（\(status)）。旧的记忆没有被删，也不会被覆盖。",
+                   comment: "记忆报错：钥匙串出错，括号里是系统错误码")
+        case .unreadable(let detail):
+            String(localized: "他的记忆读不出来了（\(detail)）。旧的记忆没有被删，也不会被覆盖。",
+                   comment: "记忆报错：文件解不开，括号里是技术原因")
+        case .unwritable(let detail):
+            String(localized: "这一轮没能记下来（\(detail)）。", comment: "记忆报错：写不进去，括号里是技术原因")
         }
     }
 }
