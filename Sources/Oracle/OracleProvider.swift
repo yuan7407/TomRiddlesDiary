@@ -25,6 +25,10 @@
 //  没有任何一种失败可以返回一段编出来的文字冒充成功（`AGENTS.md`：降级路径必须明确、
 //  不得伪装成功）。所以这里抛错，由界面用世界观内的说法如实告诉用户。
 //
+//  2026-11-19：回应多带一项「他这句说出了自己是谁」（`OracleReply.revealedIdentity`），请求多带一项
+//  「他以前报过名字」（`OracleRequest.identityRevealed`）。用户定：他报过名字以后，提示里的「？」换成
+//  「汤姆·里德尔」并一直保持，所以 App 要知道他哪一句报了名字，他自己也要记得已经说过。
+//
 
 import Foundation
 
@@ -73,10 +77,15 @@ nonisolated struct OracleRequest: Equatable, Sendable {
     let name: String?
     /// 他记得的事：更早的对话压成的一段话（K4）。nil = 还没有。
     let summary: String?
+    /// 他以前已经告诉过你他是谁（记在加密记忆里，2026-11-19）。
+    /// 要告诉他：最早报名字的那一轮会被压进「他记得的事」，原话就没了；不说的话他可能又装作纸上的「？」，
+    /// 而提示上已经印着他的名字。
+    let identityRevealed: Bool
 
     /// 除了文字和笔数，其余都有默认值，原来只传文字和笔数的调用处不用改。
     init(text: String, strokeCount: Int, manner: WritingManner? = nil, handwriting: Data? = nil,
-         history: [OracleTurn] = [], opening: String? = nil, name: String? = nil, summary: String? = nil) {
+         history: [OracleTurn] = [], opening: String? = nil, name: String? = nil, summary: String? = nil,
+         identityRevealed: Bool = false) {
         self.text = text
         self.strokeCount = strokeCount
         self.manner = manner
@@ -85,8 +94,11 @@ nonisolated struct OracleRequest: Equatable, Sendable {
         self.opening = opening
         self.name = name
         self.summary = summary
+        self.identityRevealed = identityRevealed
     }
 
+    /// 「你以前已经告诉过他你是谁」那一行。只说事实，不重复名字：名字怎么说、什么时候说，人设里写着。
+    static let identityRevealedNote = "你以前已经告诉过他你是谁了。"
     /// 发给模型的那段文字（图另外附）。放在 Oracle 层而不是某一个 provider 里，
     /// 是为了以后换供应商时这段话的格式不会分叉。
     ///
@@ -94,10 +106,11 @@ nonisolated struct OracleRequest: Equatable, Sendable {
     /// 没图时：照旧只有他写的字。两种情况下，下笔的样子都另起一行附在后面。
     func userContent(text trimmed: String) -> String {
         var lines: [String] = []
-        // 他自己记下的东西在最前面：称呼、记得的事（K2、K4）。
+        // 他自己记下的东西在最前面：称呼、记得的事（K2、K4）、报没报过名字。
         if let name { lines.append("他让你叫他：\(name)") }
         if let summary { lines.append("你记得的事（更早的对话，你自己记下的）：\(summary)") }
-        if name != nil || summary != nil { lines.append("") }
+        if identityRevealed { lines.append(Self.identityRevealedNote) }
+        if name != nil || summary != nil || identityRevealed { lines.append("") }
         // 之前的几轮（原型的顺序）：先知道聊到哪了，再看这一句。
         if !history.isEmpty {
             lines.append("之前的几轮（旧的在前）：")
@@ -140,7 +153,7 @@ nonisolated struct OracleReply: Equatable, Sendable {
     /// 这一层不截断：截断会把一句话砍成半截，比长更糟。约束长度是 prompt 的责任。
     let text: String
 
-    /// 他认出你写的是什么（四行回答的「读到」）。nil = 模型没给这一行；「看不清」是模型自己说认不出。
+    /// 他认出你写的是什么（六行回答的「读到」）。nil = 模型没给这一行；「看不清」是模型自己说认不出。
     var heard: String? = nil
     /// 这句话的分量，四选一：静、轻、重、暖（原型 MOODS）。P9 用它改变笔法；现在只记下来。
     var mood: String? = nil
@@ -148,6 +161,8 @@ nonisolated struct OracleReply: Equatable, Sendable {
     var needsCare: Bool = false
     /// 你在这一句里告诉他怎么叫你（「称呼：…」那一行，K2）。nil = 这一句里没有。
     var name: String? = nil
+    /// 他在这句回应里说出了自己是谁（「说出名字：是」，2026-11-19）。为真时记进记忆，开场提示的「？」换成名字。
+    var revealedIdentity: Bool = false
 }
 
 /// 魂接不上的原因。**每一种都必须能对用户说清楚**，所以每种都带一句人话。

@@ -6,7 +6,9 @@
 //  · 称呼太长不收（多半是模型把整句当成了称呼）；
 //  · 攒够「保留 + 一批」才压，压掉的正好是最旧的那一批，压的时候新来的不受影响；
 //  · 压不出来时原样的对话不丢；
-//  · 存下来的文件是密文；钥匙不对、文件坏了要报错，**而且不拿空记忆覆盖那个文件**。
+//  · 存下来的文件是密文；钥匙不对、文件坏了要报错，**而且不拿空记忆覆盖那个文件**；
+//  · 他报过名字（2026-11-19）：只进不退；加密存取后还在；重开后提示叫他的名字；
+//    这一项出现之前存下的旧文件照样读得出，按「没报过」算，原有的称呼和对话一样不少。
 //
 
 import CryptoKit
@@ -41,6 +43,15 @@ nonisolated final class MemoryTests: XCTestCase {
         XCTAssertEqual(memory.turns.last, turn(99))
     }
 
+    func testIdentityRevealedOnlyGoesOneWay() {
+        var memory = DiaryMemory()
+        XCTAssertFalse(memory.identityRevealed, "一开始他没报过名字")
+        memory.noteIdentityRevealed()
+        memory.record(turn(1), name: "Harry")
+        memory.folded(1, into: "他叫 Harry。")
+        XCTAssertTrue(memory.identityRevealed, "记新的一轮、压记忆都不能把它变回去")
+    }
+
     // MARK: MemoryVault
 
     private final class KeyBox: MemoryKeyStore, @unchecked Sendable {
@@ -63,6 +74,29 @@ nonisolated final class MemoryTests: XCTestCase {
         XCTAssertEqual(try vault.load(), memory)
         let raw = try Data(contentsOf: vault.fileURL)
         XCTAssertNil(raw.range(of: Data("Harry".utf8)), "文件里不该有明文")
+    }
+
+    /// 揭露状态确实存进了加密文件：存取一圈还在，文件里没有明文。
+    func testIdentityRevealedSurvivesTheEncryptedRoundTrip() throws {
+        let vault = MemoryVault(fileURL: tempFile(), keys: KeyBox())
+        var memory = DiaryMemory()
+        memory.noteIdentityRevealed()
+        try vault.save(memory)
+        XCTAssertTrue(try vault.load().identityRevealed)
+        XCTAssertNil(try Data(contentsOf: vault.fileURL).range(of: Data("identityRevealed".utf8)), "文件里不该有明文")
+    }
+
+    /// 加这一项之前存下的记忆文件（JSON 里没有 identityRevealed）：照样读得出，按「没报过」算，称呼和对话原样都在。
+    func testMemorySavedBeforeTheRevealFlagStillLoads() throws {
+        let key = SymmetricKey(size: .bits256)
+        let url = tempFile()
+        let oldJSON = Data(#"{"name":"Harry","summary":"他写过下雨。","turns":[{"you":"我叫 Harry","him":"Harry。"}]}"#.utf8)
+        try XCTUnwrap(AES.GCM.seal(oldJSON, using: key).combined).write(to: url)
+        let loaded = try MemoryVault(fileURL: url, keys: KeyBox(key)).load()
+        XCTAssertFalse(loaded.identityRevealed)
+        XCTAssertEqual(loaded.name, "Harry")
+        XCTAssertEqual(loaded.summary, "他写过下雨。")
+        XCTAssertEqual(loaded.turns, [OracleTurn(you: "我叫 Harry", him: "Harry。")])
     }
 
     func testWrongKeyMissingKeyAndCorruptFileAreErrors() throws {
@@ -121,6 +155,23 @@ nonisolated final class MemoryTests: XCTestCase {
         XCTAssertNil(again.problem)
         XCTAssertEqual(again.remembered.name, "Harry")
         XCTAssertEqual(again.remembered.turns, [turn(1)])
+    }
+
+    /// 重开 App 之后（新开一个 SoulMemory 读同一个文件）他还算报过名字，提示叫他的名字；没报过的照旧是「？」。
+    @MainActor
+    func testRevealedIdentitySurvivesARelaunchAndNamesTheHint() {
+        let url = tempFile(), keys = KeyBox()
+        let first = SoulMemory(vault: MemoryVault(fileURL: url, keys: keys))
+        first.record(turn(1), name: nil)
+        let before = SoulMemory(vault: MemoryVault(fileURL: url, keys: keys))
+        XCTAssertEqual(SoulHand.Opening.hintText(identityRevealed: before.remembered.identityRevealed),
+                       SoulHand.Opening.hintText(identityRevealed: false))
+        first.noteIdentityRevealed()
+        let again = SoulMemory(vault: MemoryVault(fileURL: url, keys: keys))
+        XCTAssertNil(again.problem)
+        XCTAssertTrue(again.remembered.identityRevealed)
+        XCTAssertEqual(again.remembered.turns, [turn(1)], "记下揭露不能动原来的对话")
+        XCTAssertTrue(SoulHand.Opening.hintText(identityRevealed: again.remembered.identityRevealed).contains("「汤姆·里德尔」"))
     }
 
     // MARK: 称呼那一行

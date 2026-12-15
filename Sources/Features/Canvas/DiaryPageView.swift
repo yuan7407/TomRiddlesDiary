@@ -35,6 +35,8 @@
 //  但网页原型定了「字不会被删掉，只会沉进纸里」（决策 80），那一步不再做。
 //  回应层不接受点击，否则它会挡住下面的纸让人写不了字。
 //
+//  2026-11-19：开场提示按记忆里「他报没报过名字」选文案：没报过叫「？」，报过叫「汤姆·里德尔」（用户定）。
+//
 
 import PencilKit
 import SwiftUI
@@ -122,8 +124,10 @@ struct DiaryPageView: View {
                     }
 
                     // 开场那句提示：印刷体，是系统说的话（计划 P6）。你落笔后模型会清掉它。
+                    // 他报过名字（记在记忆里）就叫他的名字，没报过就叫「？」（2026-11-19 用户）。
                     if let point = model.openingHintPoint {
-                        PrintedNotice(text: SoulHand.Opening.hintText, style: PaperLook.Printed.openingHint)
+                        PrintedNotice(text: SoulHand.Opening.hintText(identityRevealed: model.memory.remembered.identityRevealed),
+                                      style: PaperLook.Printed.openingHint)
                             .fixedSize()
                             .position(x: point.x, y: point.y)
                             .opacity(openingHintShown ? 1 : 0)

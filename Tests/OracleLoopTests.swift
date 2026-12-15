@@ -14,6 +14,8 @@
 //  一、`reply` 保持 nil（纸上不许出现任何字）；
 //  二、阶段是 `.soulSilent(具体原因)`，而不是合成的「失败」——三种原因处置不同。
 //
+//  2026-11-19 加一条成功路径：他这一句报了名字，就记进记忆（开场提示的「？」据此换成名字）。
+//
 
 import Foundation
 @testable import TomRiddlesDiary
@@ -28,6 +30,17 @@ nonisolated final class OracleLoopTests: XCTestCase {
         let text: String
         func respond(to request: OracleRequest) async throws -> OracleReply {
             OracleReply(text: text)
+        }
+    }
+
+    /// 回应里报了名字（或没报）的假魂，并记下收到的请求。测「他报过名字」怎么进记忆、怎么回到下一次请求里。
+    private final class RevealingOracle: OracleProvider, @unchecked Sendable {
+        let reveals: Bool
+        private(set) var requests: [OracleRequest] = []
+        init(reveals: Bool) { self.reveals = reveals }
+        func respond(to request: OracleRequest) async throws -> OracleReply {
+            requests.append(request)
+            return OracleReply(text: "汤姆·马沃罗·里德尔。你又是谁？", heard: "你是谁", revealedIdentity: reveals)
         }
     }
 
@@ -208,6 +221,24 @@ nonisolated final class OracleLoopTests: XCTestCase {
         // 落点必须在可书写区域内。跑到纸外等于没写。
         let region = try? XCTUnwrap(PageRegion.covering(reply?.sequence.polylines ?? []))
         XCTAssertEqual(region?.isContained(in: pageArea), true, "回应画到了纸外")
+    }
+
+    /// 他这一句报了名字 → 记进记忆（提示据此换成名字）；这一轮的请求里还没说他报过（那时还没报）。
+    /// 没报的回应不改记忆。（2026-11-19 用户：「换成汤姆里德尔，一直保持」）
+    @MainActor
+    func testRevealingReplyIsRememberedAndQuietReplyIsNot() async {
+        let revealing = RevealingOracle(reveals: true)
+        let model = makeModel(oracle: revealing)
+        XCTAssertFalse(model.memory.remembered.identityRevealed)
+        model.strokeFinished(makeDrawing())
+        await waitUntil("魂开始写") { model.phase == .replying }
+        XCTAssertTrue(model.memory.remembered.identityRevealed, "他报了名字，记忆里却没记下")
+        XCTAssertEqual(revealing.requests.map(\.identityRevealed), [false])
+
+        let quiet = makeModel(oracle: RevealingOracle(reveals: false))
+        quiet.strokeFinished(makeDrawing())
+        await waitUntil("魂开始写") { quiet.phase == .replying }
+        XCTAssertFalse(quiet.memory.remembered.identityRevealed, "他没报名字，记忆却说报过了")
     }
 
     /// 界面还没报过页面尺寸时，**不许猜一个页面大小硬写**——猜出来的落点会画到纸外。

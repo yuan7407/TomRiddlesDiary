@@ -7,6 +7,7 @@
 //    模型偶尔不守格式，解析必须宽松，但不许编造：没有「回应」那一行就整段当回应、如实标记。
 //  - 带图请求的格式错了不会报错，只会让模型看不到图、照旧对着手机认错的字回话。
 //  - 2026-11-17 真机实测，九成轮次手机认不出字，纸上印「没读出字来」——有图时这不该再发生。
+//  - 2026-11-19 加第六行「说出名字」：解析错了，他报过名字提示也不会换，或者没报就换了。
 //
 
 import XCTest
@@ -45,6 +46,23 @@ nonisolated final class ReadingReplyTests: XCTestCase {
         XCTAssertEqual(reply.said, "你来了。想写点什么？")
     }
 
+    /// 第六行「说出名字」（2026-11-19）：是 → 报了名字；否、或者模型漏了这一行 → 没报，不猜。
+    func testRevealLineIsParsed() {
+        let base = "读到：你是谁\n语气：静\n回应：汤姆·马沃罗·里德尔。你又是谁？\n关照：否\n称呼：无"
+        XCTAssertTrue(ReadingReply.parse(base + "\n说出名字：是").revealedIdentity)
+        XCTAssertFalse(ReadingReply.parse(base + "\n说出名字：否").revealedIdentity)
+        XCTAssertFalse(ReadingReply.parse(base).revealedIdentity, "漏了这一行就当没报")
+        XCTAssertEqual(ReadingReply.parse(base + "\n说出名字：是").said, "汤姆·马沃罗·里德尔。你又是谁？", "第六行不能接进回应里")
+    }
+
+    /// 他报过名字时，请求里告诉他「你以前已经告诉过他你是谁了」；没报过时一个字都不提。
+    func testRequestTellsHimHeHasAlreadySaidWhoHeIs() {
+        XCTAssertTrue(OracleRequest(text: "hi", strokeCount: 1, identityRevealed: true).userContent(text: "hi")
+            .contains(OracleRequest.identityRevealedNote))
+        XCTAssertFalse(OracleRequest(text: "hi", strokeCount: 1).userContent(text: "hi")
+            .contains(OracleRequest.identityRevealedNote))
+    }
+
     func testUnknownMoodIsDropped() {
         XCTAssertNil(ReadingReply.parse("读到：x\n语气：开心\n回应：好。\n关照：否").mood)
     }
@@ -79,6 +97,6 @@ nonisolated final class ReadingReplyTests: XCTestCase {
     func testSystemPromptCarriesTheReadingProtocol() {
         let persona = try! SoulPersonaLoader.decode(Data(#"{"id":"p","displayName":"魂","systemPrompt":"s","style":{"tone":"t","strokeFeel":"f","palette":"p"}}"#.utf8))
         let prompt = SoulSystemPrompt.compose(persona)
-        for line in ["读到：", "语气：", "回应：", "关照："] { XCTAssertTrue(prompt.contains(line), "prompt 里没有「\(line)」") }
+        for line in ["读到：", "语气：", "回应：", "关照：", "称呼：", "说出名字："] { XCTAssertTrue(prompt.contains(line), "prompt 里没有「\(line)」") }
     }
 }

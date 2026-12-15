@@ -28,6 +28,8 @@
 //  所以这里加一道检查——但**只检查，不改写**。改写模型的话是伪造，
 //  而且会让人永远不知道 prompt 到底管不管用。检查到就当这次失败、重试一次。
 //
+//  2026-11-19：把六行回答里的「说出名字」原样交给上层（`OracleReply.revealedIdentity`），这一层不判断。
+//
 
 import Foundation
 
@@ -119,7 +121,7 @@ nonisolated struct ChatCompletionsOracle: OracleProvider {
             let raw = try await askOnce(request.userContent(text: trimmed), image: request.handwriting, reminder: reminder)
             let reading = ReadingReply.parse(raw)
             #if DEBUG
-            if !reading.followedFormat { print("── 魂 ── 模型没按四行格式回，整段当作回应") }
+            if !reading.followedFormat { print("── 魂 ── 模型没按六行格式回，整段当作回应") }
             #endif
             guard !reading.said.isEmpty else { throw OracleFailure.couldNotReach(detail: "回应是空的") }
             if let leak = OracleIdentityGuard.leakedName(in: reading.said) {
@@ -137,7 +139,8 @@ nonisolated struct ChatCompletionsOracle: OracleProvider {
                 continue
             }
             return OracleReply(text: reading.said, heard: reading.heard, mood: reading.mood,
-                               needsCare: reading.needsCare, name: reading.name)
+                               needsCare: reading.needsCare, name: reading.name,
+                               revealedIdentity: reading.revealedIdentity)
         }
         // 上面的循环两条路径都会 return 或 throw，走不到这里。
         throw OracleFailure.couldNotReach(detail: "重试逻辑走到了不可能的分支")

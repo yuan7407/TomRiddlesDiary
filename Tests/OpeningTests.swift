@@ -6,6 +6,7 @@
 //  开场的位置照原型（他在左页、和右页 0.25 纸高齐平，提示在右页），写反了就是两页互换。
 //  2026-11-19 用户改了三处，这里各守一条：开场不再替你在右页划线；提示不说「在这一页」，
 //  说「在任何地方……跟「？」对话」；他一开始不报名字（开场白里不许出现他的任何名字）。
+//  同日用户补完：他报过名字以后，提示里的「？」换成「汤姆·里德尔」（揭露状态怎么存、重开后还在，见 MemoryTests）。
 //  坐标用 Duo 内屏实测值：951 × 669，折缝 x 455.5、宽 40，安全区右 84、下 34。
 //
 
@@ -49,7 +50,8 @@ nonisolated final class OpeningTests: XCTestCase {
 
     /// 提示不说「在这一页」，说哪里都能写、用手指或笔、跟「？」对话（2026-11-19 用户）。
     func testHintSaysAnywhereAndCallsHimQuestionMark() {
-        let hint = SoulHand.Opening.hintText
+        let hint = SoulHand.Opening.hintText(identityRevealed: false)
+        XCTAssertEqual(hint, "在任何地方，用手指或笔，跟「？」对话。\n停笔，他会读。")
         XCTAssertFalse(hint.contains("在这一页"), "提示还在说「在这一页」：\(hint)")
         XCTAssertTrue(hint.contains("任何地方"))
         XCTAssertTrue(hint.contains("手指或笔"))
@@ -57,6 +59,20 @@ nonisolated final class OpeningTests: XCTestCase {
         for his in ["汤姆", "里德尔", "伏地魔"] {
             XCTAssertFalse(hint.contains(his), "提示报了他的名字「\(his)」")
         }
+    }
+
+    /// 他报过名字以后，「？」换成他的名字，其余一字不变（2026-11-19 用户「换成汤姆里德尔」）。
+    func testHintCallsHimByNameOnceHeHasSaidWhoHeIs() {
+        let hint = SoulHand.Opening.hintText(identityRevealed: true)
+        XCTAssertEqual(hint, "在任何地方，用手指或笔，跟「汤姆·里德尔」对话。\n停笔，他会读。")
+        XCTAssertFalse(hint.contains("「？」"), "报过名字了，提示还在叫他「？」")
+    }
+
+    /// 提示里的名字和 Persona.json 的 displayName 是同一个写法：两处只要有一处改了，这里就报出来。
+    func testRevealedNameMatchesThePersona() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let persona = try SoulPersonaLoader.decode(Data(contentsOf: root.appendingPathComponent("Sources/Resources/Persona.json")))
+        XCTAssertEqual(SoulHand.Opening.revealedName, persona.displayName)
     }
 
     /// 他写在左页；右页上一笔墨都没有——那道线取消了（2026-11-19 用户），提示仍在右页。
