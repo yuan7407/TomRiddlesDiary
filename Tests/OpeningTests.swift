@@ -9,6 +9,9 @@
 //  同日用户补完：他报过名字以后，提示里的「？」换成「汤姆·里德尔」（揭露状态怎么存、重开后还在，见 MemoryTests）。
 //  坐标用 Duo 内屏实测值：951 × 669，折缝 x 455.5、宽 40，安全区右 84、下 34。
 //
+//  2026-12-15 开场同意（上架就绪）：模型传 `memory: .consentedForTesting()`——没同意时翻开写的是同意书，
+//  不是开场白（见 `ConsentFlowTests`）；这里测的是同意之后的开场白。
+//
 
 import XCTest
 @testable import TomRiddlesDiary
@@ -82,7 +85,7 @@ nonisolated final class OpeningTests: XCTestCase {
             bounds: PageRegion(left: 0, top: 0, width: 951, height: 669),
             fold: PageRegion(left: 455.5, top: 0, width: 40, height: 669)
         )
-        let model = DiaryPageModel(oracle: nil, composer: .forSoul())
+        let model = DiaryPageModel(oracle: nil, composer: .forSoul(), memory: .consentedForTesting())
         model.pageAreaChanged(PageRegion(left: 53.5, top: 53.5, width: 760, height: 528))
         model.foldChanged(spread.fold)
         model.facingColumnsChanged(ReplyComposer.facingColumns(spread: spread, safeTop: 0, safeBottom: 34, safeTrailing: 84))

@@ -12,6 +12,9 @@
 //  二、**你的字不能丢。** 原先的守法是「翻页后旧页的字还在」；现在你的字被喝下去，
 //     要守的是每一笔都原样交给喝字层（`DiaryPageModel.drinking`）变成压痕，而不是被删掉。
 //
+//  2026-12-15 开场同意（上架就绪）：模型传 `memory: .consentedForTesting()`，这里测同意之后的翻页与写字；
+//  还没同意时一个请求都不发，见 `ConsentFlowTests`。
+//
 
 import Foundation
 import PencilKit
@@ -300,7 +303,8 @@ nonisolated final class DiaryBookTests: XCTestCase {
                 hoverGrace: 0,
                 hintFraction: 0.5
             )),
-            oracle: StubOracle(text: replyText)
+            oracle: StubOracle(text: replyText),
+            memory: .consentedForTesting()
         )
     }
 

@@ -17,6 +17,8 @@
 //  2026-11-19 加一条成功路径：他这一句报了名字，就记进记忆（开场提示的「？」据此换成名字）。
 //  同日再加一条（用户「多一轮神秘感」）：第一次被问他不报名字、记成「问过一次」，提示还是「？」；
 //  第二次被问时请求里带上「问过一次」，他报了名字，提示才换成名字。
+//  2026-12-15 开场同意（上架就绪）：构造模型时传 `memory: .consentedForTesting()`——这里测的是同意之后的问魂；
+//  还没同意时一个请求都不发，那条路在 `ConsentFlowTests`。失败种类多了 `.notConsented`，四句话各不相同。
 //
 
 import Foundation
@@ -116,7 +118,7 @@ nonisolated final class OracleLoopTests: XCTestCase {
     private func makeModel(
         oracle: OracleProvider?,
         recognizedText: String? = "今天写了一点东西。",
-        memory: SoulMemory = SoulMemory(vault: nil)
+        memory: SoulMemory = .consentedForTesting()
     ) -> DiaryPageModel {
         let model = DiaryPageModel(
             recognizer: StubReader(text: recognizedText),
@@ -208,16 +210,17 @@ nonisolated final class OracleLoopTests: XCTestCase {
         XCTAssertNil(model.reply)
     }
 
-    /// 每种失败必须有一句能给用户看的话，而且三种话不能一样——
-    /// 合成一句会让用户按错方向去解决（接后端 / 重写 / 重试）。
+    /// 每种失败必须有一句能给用户看的话，而且各不相同——
+    /// 合成一句会让用户按错方向去解决（接后端 / 重写 / 重试 / 画勾同意）。
     func testEveryFailureHasItsOwnSentence() {
         let sentences = Set([
             OracleFailure.notConfigured,
             .nothingToSay,
             .couldNotReach(detail: "x"),
+            .notConsented,
         ].map(\.sentenceForReader))
 
-        XCTAssertEqual(sentences.count, 3, "三种接不上应该有三句不同的话")
+        XCTAssertEqual(sentences.count, 4, "四种接不上应该有四句不同的话")
         XCTAssertFalse(sentences.contains { $0.isEmpty }, "每种都必须有话可说")
     }
 
@@ -265,7 +268,7 @@ nonisolated final class OracleLoopTests: XCTestCase {
     @MainActor
     func testFirstAskKeepsTheMysteryAndTheSecondAskReveals() async {
         let oracle = SecondAskRevealsOracle()
-        let memory = SoulMemory(vault: nil)
+        let memory = SoulMemory.consentedForTesting()
         let hidden = SoulHand.Opening.hintText(identityRevealed: false)
 
         let first = makeModel(oracle: oracle, recognizedText: "你是谁", memory: memory)
@@ -292,7 +295,8 @@ nonisolated final class OracleLoopTests: XCTestCase {
         let model = DiaryPageModel(
             recognizer: StubReader(text: "今天写了一点东西。"),
             trigger: fastTrigger,
-            oracle: StubOracle(text: "是写下来才发现的。")
+            oracle: StubOracle(text: "是写下来才发现的。"),
+            memory: .consentedForTesting()
         )
         model.strokeFinished(makeDrawing())
 

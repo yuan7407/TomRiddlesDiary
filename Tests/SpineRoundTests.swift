@@ -10,6 +10,9 @@
 //  坐标用 Duo 内屏实测值：951 × 669，折缝 x 455.5、宽 40，安全区右 84、下 34，页边距 53.5。
 //  2026-11-19：外屏开场那条改成守「不划线」（用户取消了开场那道线）。
 //
+//  2026-12-15 开场同意（上架就绪）：模型都传 `memory: .consentedForTesting()`，这里测同意之后的一轮与开场白；
+//  还没同意时的行为在 `ConsentFlowTests`。
+//
 
 import PencilKit
 import XCTest
@@ -61,7 +64,7 @@ nonisolated final class SpineRoundTests: XCTestCase {
         ))
         let model = DiaryPageModel(
             recognizer: StubReader(), trigger: trigger,
-            oracle: StubOracle(text: reply ?? replyText), composer: .forSoul()
+            oracle: StubOracle(text: reply ?? replyText), composer: .forSoul(), memory: .consentedForTesting()
         )
         if outerScreen {
             // 外屏 466 × 678：页边距 37.3（短边 8%），右边再让开 84 的状态栏，下边 34。
@@ -135,7 +138,7 @@ nonisolated final class SpineRoundTests: XCTestCase {
     /// 2026-11-19 起不再替你划线：纸上的墨只有他那两句，提示离排版框底边隔 `singlePageHintBelowText`。
     @MainActor
     func testOpeningOnTheOuterScreen() async throws {
-        let model = DiaryPageModel(recognizer: StubReader(), oracle: StubOracle(text: replyText), composer: .forSoul())
+        let model = DiaryPageModel(recognizer: StubReader(), oracle: StubOracle(text: replyText), composer: .forSoul(), memory: .consentedForTesting())
         let page = PageRegion(left: 37.3, top: 37.3, width: 466 - 37.3 * 2 - 84, height: 678 - 37.3 * 2 - 34)
         model.pageAreaChanged(page)
         await model.openBook(lines: "你来了。\n怎么称呼你？", spreadHeight: 678)
@@ -163,7 +166,7 @@ nonisolated final class SpineRoundTests: XCTestCase {
             pauseMultiplier: 2, shortestWait: longestWait * 0.6, longestWait: longestWait,
             terminalPunctuationRatio: 1, hoverGrace: 0, hintFraction: 0.5
         ))
-        let model = DiaryPageModel(recognizer: StubReader(), trigger: trigger, oracle: StubOracle(text: replyText), composer: .forSoul())
+        let model = DiaryPageModel(recognizer: StubReader(), trigger: trigger, oracle: StubOracle(text: replyText), composer: .forSoul(), memory: .consentedForTesting())
         model.pageAreaChanged(PageRegion(left: 53.5, top: 53.5, width: 951 - 53.5 - 137.5, height: 669 - 53.5 - 87.5))
         model.foldChanged(spread.fold)
         model.facingColumnsChanged(ReplyComposer.facingColumns(spread: spread, safeTop: 0, safeBottom: 34, safeTrailing: 84))

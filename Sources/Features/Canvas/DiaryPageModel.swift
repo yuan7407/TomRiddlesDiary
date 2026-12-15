@@ -46,6 +46,14 @@
 //  开场提示据此把「？」换成「汤姆·里德尔」，一直保持（用户「换成汤姆里德尔，一直保持包括重开」）。
 //  同日用户「多一轮神秘感」：你问他是谁、他没报名字（`OracleReply.askedIdentity`），记成「问过一次」，
 //  下一次请求带上（`OracleRequest.identityAsked`），他第二次被问才报名字；提示要等他真报了才换。
+//  ── 2026-12-15 开场同意（上架就绪，App Store 审核准则 5.1.2(i)）──
+//  还没同意把日记交给模型服务读时：翻开本子，他先手写同意书（`ConsentSettings.noticeLines`），不写开场白；
+//  成页时 `commit()` 在任何识别、快照、请求之前拦下这一轮（`takeConsentRound`），按形状看你画的是不是勾。
+//  画了勾 → 同意记进加密记忆，这一轮按普通一轮结束（不问他）；没画勾 → 一个请求都不发、你的字留在纸上、
+//  纸上印 `.notConsented` 那句话。闸门只放这一处，不再在 provider 外面包一层：未同意的这一轮要被当成
+//  「画勾的尝试」处理，只有模型知道这件事。
+//  同意书书写中你落笔，不冻结（对决策 14 的唯一例外）：冻结会让同意书半截停住、这次启动再也看不全，
+//  却要求你画勾表示同意。撤回走 `revokeSharingConsent()`（入口在冥想盆，另一条分支做）。
 //
 
 import Foundation
@@ -328,6 +336,9 @@ final class DiaryPageModel {
         countdown = nil
         lastLift = nil
         setPhase(.writing)
+        // 同意书正在纸上：不冻结、不收提示。同意书必须完整写出来，「画一个勾」那句提示也要一直在，
+        // 否则半截停住、这次启动再也看不全（对决策 14 的唯一例外，见文件头）。
+        if needsSharingConsent && greetingOnPage { return }
         // 开场那句提示（「在任何地方……对话」）只在你落笔之前有用（原型 wroteOnce）。
         if openingHintPoint != nil { openingHintPoint = nil }
 
@@ -588,6 +599,12 @@ final class DiaryPageModel {
         // 不去识别一张空图、更不能把上一轮的内容当成新的交出去。
         guard !round.strokes.isEmpty else {
             setPhase(.nothingNew)
+            return
+        }
+
+        // 同意的闸门（审核准则 5.1.2(i)）：必须在任何识别、快照、请求之前。还没同意，这一轮只看是不是勾。
+        guard memory.hasSharingConsent else {
+            takeConsentRound(round, drawing: drawing)
             return
         }
 
@@ -901,38 +918,98 @@ final class DiaryPageModel {
     ///
     /// 「你」默认在右页（原型 present.yourSide = 'R'），所以他写在左页，和右页纸高 0.25 处齐平。
     /// 只在对开（有两页的栏位）、纸上还什么都没有的时候开场：开到一半你已经在写，就不再插一段进来。
+    ///
+    /// 还没同意把日记交给模型服务读时（上架就绪），他写的是同意书而不是开场白——是否先写同意书由这里决定，
+    /// 人设读不出来（`lines` 为 nil）时同意书照样写。同意书不是开场白，不发给模型（`openingSaid` 为 nil）。
     /// - Parameters:
-    ///   - lines: 他说的两行（`SoulPersona.Opening.lines`），中间换行。
+    ///   - lines: 他说的两行（`SoulPersona.Opening.lines`），中间换行。nil = 人设里没有开场白。
     ///   - spreadHeight: 整张对开的高（页面点），用来定「纸高 0.25」和「纸高一半」。
-    func openBook(lines: String, spreadHeight: Double) async {
-        guard !openingShown, let writableArea,
-              reply == nil, settledReplies.isEmpty, phase == .nothingNew else { return }
+    func openBook(lines: String?, spreadHeight: Double) async {
+        let asksConsent = needsSharingConsent
+        guard let text = asksConsent ? ConsentSettings.noticeLines() : lines else { return }
+        // 同意书只要求纸上还没有他的字，不要求「这一轮没有新内容」：你翻开就落笔的话，
+        // 同意书一次都不会出现，却又不画勾就不读——那是一扇看不见门牌的门。
+        guard !openingShown, let writableArea, reply == nil, settledReplies.isEmpty,
+              asksConsent || phase == .nothingNew else { return }
         openingShown = true
 
         let opening: (composed: ComposedReply, hint: Point2D)
         do {
             opening = if let facingColumns {
-                try composeSpreadOpening(lines, columns: facingColumns, page: writableArea, spreadHeight: spreadHeight)
+                try composeSpreadOpening(text, columns: facingColumns, page: writableArea, spreadHeight: spreadHeight)
             } else {
-                try composeSinglePageOpening(lines, page: writableArea)
+                try composeSinglePageOpening(text, page: writableArea)
             }
         } catch {
-            // 开场白只有两句、纸是空的，排不出来就是排版有 bug：DEBUG 里直接停住，不悄悄跳过开场。
+            // 开场白只有两句、同意书在三种屏幕上都排得下（`ConsentFlowTests`），纸是空的却排不出来就是排版有 bug：
+            // DEBUG 里直接停住，不悄悄跳过开场。
             assertionFailure("── 开场 ── 排不出来：\(error)")
             return
         }
 
-        // 先让纸静一下再开口（原型 1.1 秒）。等的时候你已经落笔了，就不开场。
+        // 先让纸静一下再开口（原型 1.1 秒）。等的时候你已经落笔了，就不开场（同意书照样写，理由同上）。
         try? await Task.sleep(for: .seconds(SoulHand.Opening.delay))
-        guard reply == nil, settledReplies.isEmpty, phase == .nothingNew else { return }
+        guard reply == nil, settledReplies.isEmpty, asksConsent || phase == .nothingNew else { return }
         beginReply(opening.composed.sequence)
         greetingOnPage = true
-        openingSaid = lines
+        openingSaid = asksConsent ? nil : text
         openingHintPoint = opening.hint
         #if DEBUG
-        print("── 开场 ── 他先开口（\(opening.composed.sequence.strokes.count) 笔，\(String(format: "%.1f", opening.composed.sequence.totalDuration)) 秒）")
+        print("── 开场 ── 他先开口\(asksConsent ? "写同意书" : "")（\(opening.composed.sequence.strokes.count) 笔，\(String(format: "%.1f", opening.composed.sequence.totalDuration)) 秒）")
         #endif
     }
+
+    // MARK: 开场同意（上架就绪，审核准则 5.1.2(i)）
+
+    /// 还没同意把日记交给模型服务读。true 时一个请求都不发，翻开本子他先写同意书。
+    var needsSharingConsent: Bool { !memory.hasSharingConsent }
+
+    /// 撤回同意（给冥想盆里的「撤回同意」入口调，那个入口在另一条分支做）。
+    ///
+    /// 调它之后：下一轮起不再发任何请求（不识别、不画快照、不问他），纸上印 `.notConsented` 那句话；
+    /// 在纸上再画一个勾就重新同意。下次翻开本子会重新写同意书。立刻存进加密记忆。
+    func revokeSharingConsent() {
+        memory.revokeSharingConsent()
+        #if DEBUG
+        print("── 同意 ── 撤回了，之后一个请求都不发")
+        #endif
+    }
+
+    /// 还没同意时成页的这一轮：只按形状看是不是一个勾（`ConsentMark`），其余什么都不做。
+    ///
+    /// 这条路径**不调 recognizeCarefully、不画快照、不读 Vision、不碰 oracle**：同意之前什么都不许离开手机。
+    /// （等待期 `strokeFinished` 里的端侧识别照旧跑，它只喂停笔判断，不出手机。）
+    private func takeConsentRound(_ round: PKDrawing, drawing: PKDrawing) {
+        recognitionTask?.cancel()
+        let shape = ConsentMark.classify(
+            reader.read(round).polylines,
+            glyphHeight: HandwritingFeel.referenceGlyphHeightInPoints,
+            thresholds: ConsentSettings.mark
+        )
+        guard shape == .check else {
+            // 不是勾：你的字不拿走（留在纸上），下一轮只看新画的笔。纸上如实说他为什么不读。
+            committedBoundary = WritingRound.boundary(of: drawing) ?? committedBoundary
+            #if DEBUG
+            print("── 同意 ── 这一轮判成了 \(shape)，不是勾：不读、不发")
+            #endif
+            fallSilent(.notConsented)
+            return
+        }
+        memory.grantSharingConsent(at: Date())
+        // 画了勾：这一轮按普通一轮结束——勾被纸喝下去，同意书沉下去；只是不问他。
+        writingLayout = (facingColumns, writableArea)
+        beginNewRound(round: round, previousBoundary: committedBoundary)
+        committedBoundary = WritingRound.boundary(of: drawing) ?? committedBoundary
+        openingHintPoint = nil
+        setPhase(.nothingNew)
+        #if DEBUG
+        print("── 同意 ── 画了勾，记下了")
+        #endif
+        consentWasGiven()
+    }
+
+    /// 用户刚刚画勾同意的那一刻。之后的事（申请通知权限）挂在这里，见上架就绪的通知那一步。
+    private func consentWasGiven() {}
 
     /// 摊开的对开：他写在左页、和右页纸高 0.25 齐平（原型 startIntro）；提示在右页纸高一半往下一点。
     ///
