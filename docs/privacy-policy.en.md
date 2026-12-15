@@ -30,7 +30,7 @@ When enough exchanges have built up, the App sends the oldest few to DeepSeek to
 
 Network requests use HTTPS and leave no network cache on the device.
 
-The release version sends to DeepSeek through a relay server we operate. **The relay only forwards content and does not store it.** (To be verified: this will be checked against the implementation once the secure backend is live, and the wording confirmed then.)
+The current release version is not yet connected to the reply service: it contains no access key, nothing listed above is sent, and the page says plainly that he cannot answer right now. The plan is for the release version to send to DeepSeek through a relay server we operate. That server is not live yet. How it handles content will be described here, based on the actual implementation, once it is live; until then this policy makes no promises about it. (To be verified: this paragraph will be rewritten when the secure backend is live.)
 
 ## 4. How DeepSeek handles this data
 
@@ -46,11 +46,11 @@ The App does not track you, does not show ads, does not include any analytics or
 
 After you agree, the App asks once for notification permission using the system prompt. If you decline, the App will not ask again.
 
-If you allow it and you have not written for a day, the App reminds you once on your phone. The reminder is scheduled locally on the phone, does not go through any server, and is a fixed sentence ("It's been a day since you last wrote. The page is still waiting for your next line.") that contains nothing you wrote. Each time you write, the reminder moves back by a day. You can turn notifications off at any time in the system Settings.
+If you allow it and you have not written for a day, the App reminds you once on your phone. The reminder is scheduled locally on the phone, does not go through any server, and is a fixed sentence ("It's been a day since you last wrote. The page is still waiting for your next line.") that contains nothing you wrote. Each time you write, the reminder moves back by a day. Withdrawing consent does not cancel a reminder that is already scheduled: it only goes off on your phone and sends nothing. You can turn off the App's notifications at any time in the system Settings.
 
 ## 7. Withdrawing consent and deleting data
 
-- **Withdraw consent**: you can withdraw consent in the Pensieve. After that, the App sends nothing. To agree again, draw another check mark on the page. (To be verified: the location and wording of the Pensieve entry will be checked after merging.)
+- **Withdraw consent**: you can withdraw consent in the Pensieve. After that, the App sends nothing, including no conversations for condensing his memory. If he is in the middle of replying when you withdraw, the request already sent cannot be called back, and his reply is still written on the page when it arrives. To agree again, draw another check mark on the page. (To be verified: the location and wording of the Pensieve entry will be checked after merging.)
 - **Delete all diary entries**: at the bottom of the Pensieve you can delete all diary entries. This clears his memory and your consent record, and the App asks again the next time you open it. (To be verified: the location and wording of this entry will be checked after merging.)
 - **Delete the App**: deleting the App deletes the encrypted memory file. The key in the keychain may remain in the system, but without the file it cannot decrypt anything.
 - Content already sent to DeepSeek cannot be deleted from within the App; see section 4.

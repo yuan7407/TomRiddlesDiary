@@ -17,6 +17,9 @@
 //  读坏了（`writingBlocked`）时照旧不写：这一次运行里同意有效，下次启动会再问一次——如实，不兜底
 //  （纸上已经印着记忆出了问题的那句话）。
 //
+//  2026-12-16 集成复审修：`foldIfNeeded` 先看同意。压记忆是一个新请求，等回应时撤回了同意，
+//  回应到了照常记下，但不能再借压记忆把对话发出去。
+//
 
 import Foundation
 
@@ -110,7 +113,16 @@ final class SoulMemory {
     }
 
     /// 原样的对话攒够了就请模型压一次。同一时间只压一次；压的时候新来的轮次接在后面，不受影响。
+    ///
+    /// 压记忆本身是一个发给模型服务的请求，所以先看同意：撤回之后（哪怕是在等上一段回应时撤回的）一个都不发。
+    /// 原样的对话留着，重新同意后下一轮再压。
     func foldIfNeeded(using oracle: OracleProvider) async {
+        guard hasSharingConsent else {
+            #if DEBUG
+            if remembered.turnsToFold != nil { print("── 记忆（K4）── 同意已撤回，不压") }
+            #endif
+            return
+        }
         guard !folding, let batch = remembered.turnsToFold else { return }
         folding = true
         defer { folding = false }

@@ -55,6 +55,10 @@
 //  同意书书写中你落笔，不冻结（对决策 14 的唯一例外）：冻结会让同意书半截停住、这次启动再也看不全，
 //  却要求你画勾表示同意。撤回走 `revokeSharingConsent()`（入口在冥想盆，另一条分支做）。
 //
+//  2026-12-16 集成复审修两处撤回的时序洞：撤回发生在成页识别期间时，`askSoul` 发出前再看一次同意；
+//  撤回发生在等回应期间时，回应照常写，压记忆那个新请求由 `SoulMemory.foldIfNeeded` 拦下。
+//  落笔不冻结的例外改看 `consentNoticeOnPage`（只在同意书上纸时为 true），撤回后开场白照常被冻结。
+//
 //  ── 2026-12-15 一天没写就提醒（上架就绪）──
 //  `reminder`（`WritingReminder`）只在两处被调：画勾同意那一刻（`consentWasGiven`，申请通知权限）和
 //  已同意的用户每写完一轮（`commit()` 过了同意闸门之后，把提醒往后推）。默认 nil：测试不碰系统通知。
@@ -347,7 +351,9 @@ final class DiaryPageModel {
         setPhase(.writing)
         // 同意书正在纸上：不冻结、不收提示。同意书必须完整写出来，「画一个勾」那句提示也要一直在，
         // 否则半截停住、这次启动再也看不全（对决策 14 的唯一例外，见文件头）。
-        if needsSharingConsent && greetingOnPage { return }
+        // 判据是「同意书在纸上」本身，不是「还没同意 + 纸上有开场」：已同意、开场白还在写时撤回，
+        // 纸上那段是开场白，落笔照常冻结它（2026-12-16 集成复审修）。
+        if consentNoticeOnPage { return }
         // 开场那句提示（「在任何地方……对话」）只在你落笔之前有用（原型 wroteOnce）。
         if openingHintPoint != nil { openingHintPoint = nil }
 
@@ -725,6 +731,15 @@ final class DiaryPageModel {
     ///   - deviceText: 手机自己认出的字（系统识别，读不出时是 Vision 的）。可能为 nil 或认错。
     ///   - handwriting: 这一轮笔迹的图（R3）。有图时手机没认出字也照样问：图才是他写的东西。
     private func askSoul(strokeCount: Int, manner: WritingManner?, deviceText: String?, handwriting: Data?) async {
+        // 发出去之前再看一次同意：`commit()` 开头的闸门之后还要等识别和 Vision（可能好几秒），
+        // 用户在这段时间里撤回了同意，这一轮就一个字都不能发（2026-12-16 集成复审修）。
+        guard memory.hasSharingConsent else {
+            #if DEBUG
+            print("── 同意 ── 读字的时候撤回了：这一轮不发")
+            #endif
+            fallSilent(.notConsented)
+            return
+        }
         guard let oracle else {
             // 这个构建没有配 provider。Release 当前就是这种状态，如实说。
             fallSilent(.notConfigured)
@@ -784,6 +799,8 @@ final class DiaryPageModel {
         } else if spoken.askedIdentity {
             memory.noteIdentityAsked()
         }
+        // 等回应时撤回了同意：这段回应已经收到、写在纸上和记在本机都不再往外发东西，照旧；
+        // 压记忆是一个新请求，由 `SoulMemory.foldIfNeeded` 自己看同意，撤回后不发。
         if let you = spoken.heard {
             memory.record(OracleTurn(you: you, him: spoken.text), name: spoken.name)
             Task { [memory] in await memory.foldIfNeeded(using: oracle) }
@@ -902,6 +919,7 @@ final class DiaryPageModel {
             }
         }
         greetingOnPage = false
+        consentNoticeOnPage = false
         heard = nil
 
         // ② 你这一轮被纸喝下去：从画布里拿出来，交给喝字的那一层。
@@ -922,6 +940,8 @@ final class DiaryPageModel {
     private(set) var openingShown = false
     /// 纸上那段是开场白。第一次成页时它让开（见 `commit`）。
     private(set) var greetingOnPage = false
+    /// 纸上那段是同意书（不是开场白）。只有它让落笔不冻结（见 `strokeBegan`）；第一次成页时随开场一起让开。
+    private(set) var consentNoticeOnPage = false
     /// 开场那句提示的位置（中点、页面坐标）。你落笔后清掉；nil 表示不显示。
     private(set) var openingHintPoint: Point2D?
 
@@ -963,6 +983,7 @@ final class DiaryPageModel {
         guard reply == nil, settledReplies.isEmpty, asksConsent || phase == .nothingNew else { return }
         beginReply(opening.composed.sequence)
         greetingOnPage = true
+        consentNoticeOnPage = asksConsent
         openingSaid = asksConsent ? nil : text
         openingHintPoint = opening.hint
         #if DEBUG
@@ -979,6 +1000,11 @@ final class DiaryPageModel {
     ///
     /// 调它之后：下一轮起不再发任何请求（不识别、不画快照、不问他），纸上印 `.notConsented` 那句话；
     /// 在纸上再画一个勾就重新同意。下次翻开本子会重新写同意书。立刻存进加密记忆。
+    ///
+    /// 撤回时请求已经在路上（他正在想）：那一个请求收不回来，回应到了照常写在纸上；
+    /// 但之后什么都不再发——正在读字的那一轮在 `askSoul` 发出前被拦下，压记忆在 `SoulMemory.foldIfNeeded` 里被拦下。
+    /// 不取消在途请求：取消了纸上就少一段他已经写好的回应，那是看得见的行为变化，留给用户定。
+    /// 已经排好的「一天没写」提醒不取消（本机通知，不发任何东西出手机），隐私政策第 6 节写明。
     func revokeSharingConsent() {
         memory.revokeSharingConsent()
         #if DEBUG

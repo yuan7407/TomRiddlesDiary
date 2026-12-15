@@ -17,6 +17,10 @@
 //  失败不重试、不弹东西：排不上、申请出错时 DEBUG 打一行（只打错误类型，不含任何日记内容），
 //  因为提醒不是写日记的必需品，为它打扰用户得不偿失。
 //
+//  2026-12-16 集成复审：删掉没人调用的 `ReminderCenter.cancel(id:)`。撤回同意时不取消已排的提醒——
+//  提醒只在本机响、不发任何东西出手机；撤回后要不要也停提醒是看得见的行为变化，留给用户定（隐私政策第 6 节已写明现状）。
+//  将来真要取消（例如删除全部日记时），再按那时的需求加回来。
+//
 import Foundation
 import UserNotifications
 /// 通知权限此刻的状态（从系统的授权状态归并成三种）。
@@ -35,7 +39,6 @@ nonisolated protocol ReminderCenter: Sendable {
     func requestPermission() async throws -> Bool
     /// 排一条在 `after` 秒后响、不重复的通知。同一个 `id` 会替掉之前那条。
     func schedule(id: String, body: String, after: TimeInterval) async throws
-    func cancel(id: String) async
 }
 /// 系统的通知中心。每次调用时取 `UNUserNotificationCenter.current()`，不持有它（它不是 Sendable）。
 nonisolated struct SystemReminderCenter: ReminderCenter {
@@ -59,9 +62,6 @@ nonisolated struct SystemReminderCenter: ReminderCenter {
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: after, repeats: false)
         try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
-    }
-    func cancel(id: String) async {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
     }
 }
 /// 一天没写就提醒一次。由 `DiaryPageModel` 在画勾同意时、每写完一轮时调用。

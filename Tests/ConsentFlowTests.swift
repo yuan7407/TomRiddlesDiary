@@ -11,6 +11,9 @@
 //  另外守住：同意存进加密记忆、跨启动还在、旧记忆文件照样读得出；同意书在三种屏幕上、中英两版都排得下、没有写不出来的字。
 //  夹具照 `OracleLoopTests`：快触发器、合成 PKStroke、轮询等待。
 //
+//  2026-12-16 集成复审补撤回的时序：请求在途时撤回（回应照常写，但不再借压记忆发对话）、成页识别期间撤回
+//  （这一轮不发）、撤回后开场白照常被落笔冻结。假魂与假识别器为此多了「先扣住、再放行」，默认不扣，旧用例不受影响。
+//
 import CryptoKit
 import Foundation
 import PencilKit
@@ -28,10 +31,18 @@ nonisolated final class ConsentFlowTests: XCTestCase {
         var respondCount: Int { lock.withLock { requests.count } }
         var condenseCount: Int { lock.withLock { condensed } }
         var lastRequest: OracleRequest? { lock.withLock { requests.last } }
+        /// 回应里「他读到」的那句。nil（默认）= 没读到，这一轮不进记忆；要测压记忆时给一句。
+        private var heardText: String?
+        private var holding = false
+        func hears(_ text: String) { lock.withLock { heardText = text } }
+        /// 扣住回应：请求已经记下（= 已经发出去），但要等 `release()` 才回来。
+        func hold() { lock.withLock { holding = true } }
+        func release() { lock.withLock { holding = false } }
 
         func respond(to request: OracleRequest) async throws -> OracleReply {
             lock.withLock { requests.append(request) }
-            return OracleReply(text: "是写下来才发现的。")
+            while lock.withLock({ holding }) { try? await Task.sleep(for: .milliseconds(10)) }
+            return OracleReply(text: "是写下来才发现的。", heard: lock.withLock { heardText })
         }
 
         func condenseMemory(previous: String?, turns: [OracleTurn]) async throws -> String {
@@ -45,6 +56,10 @@ nonisolated final class ConsentFlowTests: XCTestCase {
         private let lock = NSLock()
         private var careful = 0
         var carefulCount: Int { lock.withLock { careful } }
+        private var holding = false
+        /// 扣住成页识别：模拟识别要好几秒，用户在这期间撤回。
+        func hold() { lock.withLock { holding = true } }
+        func release() { lock.withLock { holding = false } }
 
         func recognize(_ drawing: PKDrawing) async -> HandwritingRecognition {
             HandwritingRecognition(text: "今天写了一点东西。", availability: RecognitionAvailability(
@@ -55,6 +70,7 @@ nonisolated final class ConsentFlowTests: XCTestCase {
 
         func recognizeCarefully(_ drawing: PKDrawing) async -> HandwritingRecognition {
             lock.withLock { careful += 1 }
+            while lock.withLock({ holding }) { try? await Task.sleep(for: .milliseconds(10)) }
             return await recognize(drawing)
         }
     }
@@ -206,6 +222,49 @@ nonisolated final class ConsentFlowTests: XCTestCase {
         XCTAssertEqual(reader.carefulCount, 1, "撤回之后又做了成页识别")
     }
 
+    /// 他正在想的时候撤回：那一个请求已经发出去，回应到了照常写；但这一轮记下后攒够了要压的轮数，
+    /// 压记忆是撤回之后的新请求，不许发。
+    @MainActor
+    func testRevokingWhileHeIsAnsweringSendsNothingMore() async {
+        let oracle = CountingOracle(), reader = CountingReader()
+        let memory = SoulMemory.consentedForTesting()
+        let m = InteractionSettings.Memory.self
+        for index in 0 ..< (m.verbatimTurns + m.foldBatch - 1) {
+            memory.record(OracleTurn(you: "第 \(index) 轮", him: "嗯。"), name: nil)
+        }
+        XCTAssertNil(memory.remembered.turnsToFold, "开始前不该已经攒够")
+        oracle.hears("今天写了一点东西。")
+        oracle.hold()
+        let model = makeModel(oracle: oracle, reader: reader, memory: memory)
+        write(someWriting(), on: model)
+        await waitUntil("请求发出去了，他在想") { oracle.respondCount == 1 && model.phase == .askingSoul }
+
+        model.revokeSharingConsent()
+        oracle.release()
+        await waitUntil("回应到了照常写在纸上") { model.phase == .replying }
+        XCTAssertNotNil(memory.remembered.turnsToFold, "这一轮记下后应攒够要压的轮数，否则这条测试测不到压记忆")
+        try? await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(oracle.condenseCount, 0, "撤回之后借压记忆把对话发了出去")
+        XCTAssertEqual(oracle.respondCount, 1)
+    }
+
+    /// 成页识别还没完（真机上可能好几秒）就撤回：这一轮不许发。
+    @MainActor
+    func testRevokingWhileTheRoundIsBeingReadSendsNothing() async {
+        let oracle = CountingOracle(), reader = CountingReader()
+        reader.hold()
+        let model = makeModel(oracle: oracle, reader: reader, memory: .consentedForTesting())
+        write(someWriting(), on: model)
+        await waitUntil("成页识别开始") { reader.carefulCount == 1 && model.phase == .understanding }
+
+        model.revokeSharingConsent()
+        reader.release()
+        await waitUntil("如实说没同意") { model.phase == .soulSilent(.notConsented) }
+        try? await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(oracle.respondCount, 0, "读字的时候撤回了，这一轮却照样问了魂")
+        XCTAssertEqual(oracle.condenseCount, 0)
+    }
+
     // MARK: ④ 存进加密记忆、跨启动、旧文件
 
     private func tempFile() -> URL {
@@ -306,6 +365,18 @@ nonisolated final class ConsentFlowTests: XCTestCase {
         XCTAssertEqual(oracle.lastRequest?.opening, greeting, "已同意时开场白照旧，并在第一次问他时带上")
     }
 
+    /// 已同意、开场白还在写时撤回：纸上那段是开场白不是同意书，落笔照常冻结它、收起提示（决策 14）。
+    @MainActor
+    func testAfterRevokingTheGreetingStillFreezesOnANewStroke() async {
+        let model = duoModel(oracle: CountingOracle(), memory: .consentedForTesting())
+        await model.openBook(lines: greeting, spreadHeight: 669)
+        XCTAssertFalse(model.consentNoticeOnPage)
+        model.revokeSharingConsent()
+        model.strokeBegan()
+        guard case .frozen = model.reply?.playback else { return XCTFail("撤回后开场白没被落笔冻结") }
+        XCTAssertNil(model.openingHintPoint, "撤回后落笔，开场提示应该收起")
+    }
+
     /// 翻开就落笔：同意书照样写（否则这次启动永远看不到它，却又要求画勾）。
     @MainActor
     func testNoticeIsWrittenEvenIfYouAreAlreadyWriting() async {
@@ -315,6 +386,7 @@ nonisolated final class ConsentFlowTests: XCTestCase {
         await model.openBook(lines: greeting, spreadHeight: 669)
         XCTAssertNotNil(model.reply, "你已经在写，同意书却没出现")
         XCTAssertTrue(model.greetingOnPage)
+        XCTAssertTrue(model.consentNoticeOnPage)
     }
 
     /// 人设里没有开场白（`lines` 为 nil）：没同意时同意书照样写，同意了就不开场。
