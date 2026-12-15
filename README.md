@@ -35,6 +35,7 @@ Sources/                  App 源码
   Features/Response/      魂的回应：ReplyComposer 装配点、HandwritingReplayView 逐笔生长
   Features/Book/          这本书的样子：纸纹、印刷体、外屏封面（BookCover + Metal 着色器）、合页姿态（BookHinge）
   Features/Audio/         声音播放（DiarySound + SoundBank）：唯一碰 AVFoundation 的地方
+  Features/Backend/       连自家后端的平台接线：App Attest 设备证明 + 钥匙串（AppAttestDeviceProof）、App Store 地区（StoreKitRegion）
   Data/                   他的记忆：DiaryMemory（记什么、何时压缩）、MemoryVault（加密存在手机上）
   Handwriting/            文字 → 纸上位置（纯逻辑，与 StrokeEngine 平级）
     GlyphStrokeProvider   字 → 笔顺中线
@@ -43,7 +44,7 @@ Sources/                  App 源码
   StrokeEngine/           手绘化、生长几何、重播时序，以及对开的笔法 / 节奏 / 墨（纯逻辑）
   Spread/                 对开版面与合页姿态的纯数据（只依赖 Foundation）
   Sound/                  声音的程序化合成：滤波噪声、振荡器、包络、背景乐循环、笔声（纯逻辑，只依赖 Foundation）
-  Oracle/                 魂：provider、人设加载、「下笔的样子」、记事的说明（MemoryPrompt）
+  Oracle/                 魂：provider、人设加载、「下笔的样子」、记事的说明（MemoryPrompt）、Release 走后端的传输（BackendEndpoint / BackendTransport）
   Calibration/            用真人笔迹量手感参数（A10，只依赖 Foundation）
   Resources/GlyphStrokes/  字形笔顺数据 + Arphic 授权正文
   Resources/Persona.json   魂的人设：名字、system prompt、语气。改这个就能换人设
@@ -51,7 +52,8 @@ Sources/                  App 源码
 Tests/                    XCTest（与 Sources 同级，不打进 App）
 C1-response-quality-set.md 模型评测集（11 段样张 + 参考答案 + 各家实测）。是**数据不是文档**
 docs/                     隐私政策（privacy-policy.md 中文、privacy-policy.en.md 英文；托管网址待定）
-Config/                   Secrets.xcconfig（你的 key，一行，已 gitignore）+ Info.plist（接线用，不用碰）
+Config/                   Secrets.xcconfig（你的 key，一行，已 gitignore，只挂 Debug）+ Info.plist（Debug 接线）+ Release-Info.plist（Release 只放后端主机名）+ TomRiddlesDiary.entitlements（App Attest，只挂 Release）
+server/                   安全后端（计划 G，TypeScript，零运行时依赖）：Cloudflare Workers 与 Node 20 共用一份代码；不编进 App，说明见 server/README.md
 scripts/                  repo_check.sh（提交前检查）、check_oracle_key.sh（验 key）
 ```
 
@@ -68,7 +70,8 @@ scripts/                  repo_check.sh（提交前检查）、check_oracle_key.
 | 手写识别 | ⚙️ 英文在模拟器可用；模拟器缺中文模型。中文在 iPad 真机上用系统 Scribble 验证过准确，`PKStrokeRecognizer` 在 Duo 真机上待验 |
 | 手感数值 | ⚙️ 结构都修完了，**数值没有真人笔迹依据**（A10 量尺已就位） |
 | 回应边上的小画 | ✅ 10 个手绘小画，话题精准对上才出（模型选、本地拦危机轮次与限频），逐笔画在他的话旁边（V 组）。**还没人在真机上看过它长出来** |
-| 存储 / 删除数据 / 安全后端 | ⚙ 他的记忆（K 组）与对话历史（Q1）加密存在本机；纸上的页还不保存，关掉 App 就没了；冥想盆底部可删除全部日记（Q4，两步确认）；key 只在本地 Debug 构建里，分发前必须走后端（G 组） |
+| 存储 / 删除数据 | ⚙ 他的记忆（K 组）与对话历史（Q1）加密存在本机；纸上的页还不保存，关掉 App 就没了；冥想盆底部可删除全部日记（Q4，两步确认） |
+| 安全后端（G 组） | ⚙ 服务端与客户端接线都写完、有测试，**还没部署**：Release 的后端主机名还是空的，所以正式包里魂仍说接不上。Debug 照旧直连。App Attest 校验等 Team ID；在那之前只有临时放行开关（风险见 server/README.md） |
 | 上架就绪（L 组） | ⚙ 2026-12-15：bundle ID、显示名、加密申报、隐私清单、中英本地化、开场同意（画勾）、通知提醒、求助条按地区、图标、隐私政策草稿都已做；普通 iPhone / iPad 兼容模式上同意书不出现已修（见 L7），待用户确认项见 MEMORY「待用户决定」第 6 条 |
 
 ## 运行与验证
@@ -89,6 +92,9 @@ xcodebuild -project TomRiddlesDiary.xcodeproj -scheme TomRiddlesDiary \
   -configuration Debug -sdk iphonesimulator \
   -destination 'platform=iOS Simulator,name=iPhone Duo' \
   CODE_SIGNING_ALLOWED=NO -parallel-testing-enabled NO test
+
+# 服务端测试（计划 G，Node ≥ 20）
+(cd server && npm ci && npm test)
 
 # 提交门禁
 bash scripts/repo_check.sh
@@ -226,10 +232,10 @@ App 里的声音**全部由本项目的代码在运行时程序化合成**（滤
 
 | 编号 | 内容 |
 |---|---|
-| G1 | 腾讯云转发服务：持永久 Key、鉴权、限速、防重放、日志不记日记内容 |
-| G2 | 客户端只调自建后端，永不接触模型 Key |
-| G3 | xcconfig 接线（放后端地址，不放模型 Key） |
-| G4 | 区域与出境按实际账号和端点复核，不提前承诺 |
+| G1 | ⚙ 转发服务（`server/`）写完待部署：持永久 Key、App Attest 校验 + 临时放行开关、按设备日限额（未经测量）、challenge 防重放、只转发不保存、日志只有元数据 |
+| G2 | ✅ Release 只调自建后端（`BackendTransport`），请求里没有 Authorization；Debug 仍直连 DeepSeek |
+| G3 | ✅ 接线：Release 用 `Config/Release-Info.plist` 放 `BACKEND_OVERSEAS_HOST` / `BACKEND_CHINA_HOST`（第一期都空，部署后填海外），App Attest entitlement 只挂 Release |
+| G4 | ⚙ 海外账号走 Cloudflare Workers；中国大陆账号等上海服务器备案对外后再接，在那之前先试海外、连不上就明说。无论哪条路，日记都经 DeepSeek（杭州）处理 |
 
 ### H 清理计划
 

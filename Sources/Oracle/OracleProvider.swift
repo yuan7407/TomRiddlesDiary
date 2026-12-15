@@ -42,6 +42,9 @@
 //  用户在第一次往返期间撤回了同意，第二个请求就不许发。只发一个请求的 provider（Mock、测试桩）用默认实现，
 //  等同 `respond(to:)`——它们发出唯一那个请求之前，调用方已经看过同意了。
 //
+//  2026-12-16：失败多两种（计划 G 安全后端）：今天次数用完（`restingForToday`）、大陆降级路线连不上
+//  （`unreachableFromHere`）。处置和「没送出去、再试」不同，所以各有一句话。
+//
 
 //  ── 回答里多了「主题」（2026-12-15，计划 Q1）──
 //  `OracleReply.topic` 只用来给冥想盆的对话历史分组。历史本身从不放进 `OracleRequest`：
@@ -221,8 +224,8 @@ nonisolated struct OracleReply: Equatable, Sendable {
 nonisolated enum OracleFailure: Error, Equatable, Sendable {
     /// 这个构建没有配任何 provider。
     ///
-    /// 这是 Release 构建当前的真实状态——还没有安全后端（属计划 G），
-    /// 所以正式构建里魂确实接不上，界面必须如实说，不能装作在思考。
+    /// 计划 G 之后，Release 构建只要 Info.plist 里有后端主机（`BackendEndpoint`）就不再是这个状态；
+    /// 主机没填（比如部署前打的包）时仍是它——魂确实接不上，界面必须如实说，不能装作在思考。
     case notConfigured
 
     /// 这一轮没有可交出去的文字（识别没认出东西）。
@@ -243,6 +246,17 @@ nonisolated enum OracleFailure: Error, Equatable, Sendable {
     /// 单独一种：处置是「画一个勾」，和接后端、重写、重试都不同；而且必须让用户知道他写的字没有被读。
     case notConsented
 
+    /// 后端说这台设备今天的次数用完了（`429 daily_limit`，计划 G）。
+    ///
+    /// 单独一种：它不是网络坏了，重试也没用，要等到明天（UTC 自然日）。说成「没送出去、可以再试」会让人一直试。
+    case restingForToday
+
+    /// 大陆账号还没有大陆主机、先试海外主机，结果连不上（计划 G 的降级路线，plan 0.6）。
+    ///
+    /// 和 `couldNotReach` 分开：这多半不是一时的网络抖动，而是所在地的网络够不到海外主机，
+    /// 要告诉人「换个网络」，而不只是「再试」。
+    case unreachableFromHere
+
     /// 给用户看的一句话。**世界观内的说法，但不掩盖「这是技术故障」这个事实。**
     var sentenceForReader: String {
         switch self {
@@ -259,6 +273,12 @@ nonisolated enum OracleFailure: Error, Equatable, Sendable {
         case .notConsented:
             String(localized: "还没有同意，所以他不读。画一个勾就算同意；你写的字照样留在纸上。",
                    comment: "页底提示：还没同意把日记交给模型服务读，这一轮什么都没发")
+        case .restingForToday:
+            String(localized: "今天这本日记已经读了很多页，它要歇一歇。明天再来写。",
+                   comment: "页底提示：后端说这台设备今天的次数用完了（429 daily_limit）")
+        case .unreachableFromHere:
+            String(localized: "这本日记在你所在的地方暂时连不上另一半。你写的字都在，换个网络或晚些再试。",
+                   comment: "页底提示：大陆账号走海外主机降级路线，网络连不上")
         }
     }
 }

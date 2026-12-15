@@ -9,6 +9,7 @@
 //  分开：改「允许不允许用手指写」不该动到抖动幅度所在的文件。
 //
 //  2026-11-19：回答格式多了一行「说出名字」，只改了 `maxTokens` 旁的说明，值没动。
+//  2026-12-16：加 `Backend`（计划 G）——连自家后端时钥匙串条目的名字。
 //
 
 import Foundation
@@ -125,6 +126,18 @@ nonisolated enum InteractionSettings {
         static let archiveFileName = "soul-archive.sealed"
         static let keychainService = "TomRiddlesDiary.memory"
         static let keychainAccount = "memory-key"
+    }
+
+    /// 连自家后端（计划 G）时存在钥匙串里的东西叫什么。不是经验值，是名字；放这里是为了只有一处定义。
+    enum Backend {
+        /// 钥匙串的 service。每台后端主机一个 App Attest keyId、外加一个 Install-Id 都存在这下面。
+        static let keychainService = "TomRiddlesDiary.backend"
+        /// Install-Id 的 account 名（不支持 App Attest 的设备用，服务器放行开关开着时才收）。
+        static let installIDAccount = "install-id"
+        /// 已交 Apple 证明的 keyId 的 account 名前缀，后接主机名。
+        static let keyIDAccountPrefix = "attest-key:"
+        /// Apple 证明服务暂时不可用时留着的 keyId（Apple 要求稍后用同一把 key 再试）的 account 名前缀，后接主机名。
+        static let pendingKeyIDAccountPrefix = "attest-pending-key:"
     }
 
     /// 一次 Oracle 请求的参数。

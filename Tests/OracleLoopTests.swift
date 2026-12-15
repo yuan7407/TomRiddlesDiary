@@ -211,16 +211,18 @@ nonisolated final class OracleLoopTests: XCTestCase {
     }
 
     /// 每种失败必须有一句能给用户看的话，而且各不相同——
-    /// 合成一句会让用户按错方向去解决（接后端 / 重写 / 重试 / 画勾同意）。
+    /// 合成一句会让用户按错方向去解决（接后端 / 重写 / 重试 / 画勾同意 / 明天再来 / 换个网络）。
     func testEveryFailureHasItsOwnSentence() {
         let sentences = Set([
             OracleFailure.notConfigured,
             .nothingToSay,
             .couldNotReach(detail: "x"),
             .notConsented,
+            .restingForToday,
+            .unreachableFromHere,
         ].map(\.sentenceForReader))
 
-        XCTAssertEqual(sentences.count, 4, "四种接不上应该有四句不同的话")
+        XCTAssertEqual(sentences.count, 6, "六种接不上应该有六句不同的话")
         XCTAssertFalse(sentences.contains { $0.isEmpty }, "每种都必须有话可说")
     }
 

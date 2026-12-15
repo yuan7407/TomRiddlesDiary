@@ -5,11 +5,13 @@
 //  文件职责：读出「这个构建要调哪个端点、哪个模型、用什么 key」（计划 E6d）。
 //
 //  ── 值从哪来 ──
-//  构建时由 `Config/Oracle.xcconfig` 写进 Info.plist，运行时从这里读出来。
-//  那个 xcconfig **只挂在 App target 的 Debug 配置上**，所以：
+//  构建时由 `Config/Secrets.xcconfig`（只挂在 Debug）与 `Config/Info.plist` 底稿写进 Info.plist，运行时从这里读出来。
+//  那个 xcconfig 和底稿**只挂在 App target 的 Debug 配置上**，所以：
 //  · Debug 构建能读到；
 //  · Release 构建的 Info.plist 里**连键名都没有**（已实测核对）。
 //  也就是说分发包里不存在任何 key——不是藏得好，是没有。
+//  Release 构建走自己的安全后端（计划 G，`BackendEndpoint` + `BackendTransport`）：
+//  包里只有后端的主机名，永久 key 只在服务器上。
 //
 //  ── 为什么不把这些值写进代码 ──
 //  决策 4：模型名、Base URL、区域不得散落在业务代码里。换供应商时只该改配置。
@@ -50,17 +52,7 @@ nonisolated struct OracleEndpoint: Equatable, Sendable {
     /// 真正的解析逻辑。抽成接一个闭包，是为了能在测试里喂任意值——
     /// `Bundle` 的 Info.plist 没法在测试里替换，而「空值算没配」这条规则必须测得到。
     static func from(_ read: (String) -> String?) -> OracleEndpoint? {
-        func value(_ key: String) -> String? {
-            guard let raw = read(key) else { return nil }
-            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            // 空串按「没有」处理：xcconfig 里 `ORACLE_API_KEY =` 就会得到空串，
-            // 那正是「这个构建没配 provider」的表达方式。
-            // 也挡住模板占位值——填了 `sk-在这里粘贴...` 等于没填。
-            guard !trimmed.isEmpty, !trimmed.contains("在这里粘贴"), !trimmed.hasPrefix("REPLACE") else {
-                return nil
-            }
-            return trimmed
-        }
+        func value(_ key: String) -> String? { configuredValue(read(key)) }
 
         guard let host = value("OracleHost"),
               let chatPath = value("OracleChatPath"),
@@ -69,6 +61,21 @@ nonisolated struct OracleEndpoint: Equatable, Sendable {
         else { return nil }
 
         return OracleEndpoint(host: host, chatPath: chatPath, model: model, apiKey: apiKey)
+    }
+
+    /// Info.plist 里的一个值算不算「配了」。配了返回去掉首尾空白的值，没配返回 nil。
+    ///
+    /// 空串按「没有」处理：xcconfig 里 `ORACLE_API_KEY =` 就会得到空串，
+    /// 那正是「这个构建没配 provider」的表达方式。
+    /// 也挡住模板占位值——填了 `sk-在这里粘贴...` 等于没填。
+    /// 后端主机名（`BackendEndpoint`）用同一条规则，所以单独给出，不复制第二份。
+    static func configuredValue(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.contains("在这里粘贴"), !trimmed.hasPrefix("REPLACE") else {
+            return nil
+        }
+        return trimmed
     }
 
     /// 给日志用的一行说明。**刻意不含 key**，连前几位都不给——

@@ -38,6 +38,9 @@
 //  语言不对的用第一次的回应照写（和「重问了还是中文就照写」一样），说漏身份的按 `brokeCharacter` 放弃
 //  （和「重问了还漏」一样）。不新增第三种结局，纸上看到的仍是原来两种之一。
 //
+//  2026-12-16（计划 G）：Release 走自家后端时，同一个 provider 换成 `BackendTransport`，端点的 key 为空，
+//  空 key 不设 Authorization 头。拼请求、解析、身份检查都不变。
+//
 
 import Foundation
 
@@ -196,7 +199,11 @@ nonisolated struct ChatCompletionsOracle: OracleProvider {
         var httpRequest = URLRequest(url: url)
         httpRequest.httpMethod = "POST"
         httpRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        httpRequest.setValue("Bearer \(endpoint.apiKey)", forHTTPHeaderField: "Authorization")
+        // 走后端（计划 G）时 key 是空的：key 只在服务器上，这里一个字节都不该发。
+        // `BackendTransport` 见到 Authorization 会直接拒发，所以空 key 不设这个头不是可选的。
+        if !endpoint.apiKey.isEmpty {
+            httpRequest.setValue("Bearer \(endpoint.apiKey)", forHTTPHeaderField: "Authorization")
+        }
         httpRequest.httpBody = try body(for: text, image: image, reminder: reminder, system: system)
 
         let (data, response) = try await transport.send(httpRequest)

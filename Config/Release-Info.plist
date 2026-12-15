@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Release 用的 Info.plist 底稿（计划 G）—— 只放「Release 要连哪台自家后端」这两个值，其它键仍由 Xcode 自动生成
+  （GENERATE_INFOPLIST_FILE 保持 YES，生成的键合并到本文件之上）。
+  ── 为什么是一个单独的底稿 ──
+  和 `Config/Info.plist` 同一个理由：`INFOPLIST_KEY_<自定义名>` 会被 Xcode 静默忽略（2026-09-01 实测），
+  自定义键只能写进底稿文件。Debug 用 `Config/Info.plist`（直连端点与 key），Release 用本文件，
+  两份各挂各的配置，互不进对方的包。
+  ── 安全性质（这是本文件的关键）──
+  这里**只有主机名，没有任何 key**。永久 DeepSeek key 只在服务器上；App 靠 App Attest 证明自己，
+  后端再替它去调模型。主机名本来就会出现在网络请求里，不是秘密。
+  值里的 `$(...)` 由 Xcode 在构建时替换成 App target Release 配置里的 BACKEND_OVERSEAS_HOST / BACKEND_CHINA_HOST。
+  第一期两者都是空串（= 没配后端，魂如实说接不上）；海外 Worker 部署后填海外，上海备案对外后再填大陆。
+-->
+<plist version="1.0">
+<dict>
+	<key>BackendOverseasHost</key>
+	<string>$(BACKEND_OVERSEAS_HOST)</string>
+	<key>BackendChinaHost</key>
+	<string>$(BACKEND_CHINA_HOST)</string>
+</dict>
+</plist>

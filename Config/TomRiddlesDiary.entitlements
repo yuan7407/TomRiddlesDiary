@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  App 的 entitlements（计划 G）—— 只挂在 App target 的 Release 配置上（CODE_SIGN_ENTITLEMENTS）。
+  ── App Attest 环境 ──
+  `production`：TestFlight 与 App Store 都走 production（Apple 文档：分发到 TestFlight / App Store 后
+  忽略这个值、一律用 production），后端也只接受 production（server/src/settings.ts 的 acceptedAttestEnvironments）。
+  ── 为什么只挂 Release ──
+  Debug 直连 DeepSeek，用不到 App Attest；而给 Debug 加这个能力，用免费个人团队签名的真机 Debug 构建可能会失败。
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.devicecheck.appattest-environment</key>
+	<string>production</string>
+</dict>
+</plist>

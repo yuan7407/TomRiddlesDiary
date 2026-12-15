@@ -148,6 +148,22 @@ nonisolated final class OracleProviderTests: XCTestCase {
         XCTAssertEqual(text, "又是十点。牛奶的事就算了。今天走回来的吗？")
     }
 
+    /// 走自家后端时端点的 key 是空的（计划 G）：这时一个 Authorization 头都不许有，
+    /// 否则 `BackendTransport` 会拒发，而且这个头本来就不该出现在发往后端的请求里。
+    func testEmptyAPIKeySendsNoAuthorizationHeader() async throws {
+        let transport = FakeTransport(json: reply("好。你说呢？"))
+        let keyless = ChatCompletionsOracle(
+            endpoint: OracleEndpoint(host: "backend.example.invalid", chatPath: "/v1/chat", model: "", apiKey: ""),
+            systemPrompt: "你是这本日记。",
+            settings: OracleRequestSettings(temperature: 0.8, maxTokens: 200, timeout: 5, wantsModelThinking: false),
+            transport: transport
+        )
+        _ = try await ask(keyless)
+        let requests = await transport.sentRequests
+        let sent = try XCTUnwrap(requests.first)
+        XCTAssertNil(sent.value(forHTTPHeaderField: "Authorization"))
+    }
+
     /// 请求里必须带鉴权头和正确的模型名，而且 system prompt 要在最前面。
     func testRequestCarriesAuthAndModel() async throws {
         let transport = FakeTransport(json: reply("好。你说呢？"))

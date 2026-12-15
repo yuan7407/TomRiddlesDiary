@@ -52,6 +52,23 @@
         }
       }
     },
+    "今天这本日记已经读了很多页，它要歇一歇。明天再来写。" : {
+      "comment" : "页底提示：后端说这台设备今天的次数用完了（429 daily_limit）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This diary has read many pages today and needs to rest. Come back tomorrow."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天这本日记已经读了很多页，它要歇一歇。明天再来写。"
+          }
+        }
+      }
+    },
     "他叫你：%@" : {
       "comment" : "冥想盆第一页：他记住的称呼，冒号后是称呼（手写）",
       "localizations" : {
@@ -842,6 +859,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这本日记"
+          }
+        }
+      }
+    },
+    "这本日记在你所在的地方暂时连不上另一半。你写的字都在，换个网络或晚些再试。" : {
+      "comment" : "页底提示：大陆账号走海外主机降级路线，网络连不上",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From where you are, this diary can't reach its other half right now. Your words are safe. Try another network, or try again later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这本日记在你所在的地方暂时连不上另一半。你写的字都在，换个网络或晚些再试。"
           }
         }
       }

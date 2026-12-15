@@ -329,10 +329,10 @@ final class DiaryPageModel {
 
     /// 这个构建默认用哪个魂。判断全在 `OracleAssembly` 里，这里只是转发。
     ///
-    /// 三种情况：配好了用真的；没配好但是 DEBUG 用假的（纸上会说明是假的）；
-    /// 没配好且是 Release 就什么都不用，界面如实说魂接不上。
+    /// 四种情况：Debug 配了 key 就直连；Release 有后端主机就走自家后端（App Attest 证明 + 按 App Store 地区选主机，
+    /// 计划 G）；都没有但是 DEBUG 用假的（纸上会说明是假的）；都没有且是 Release 就什么都不用，界面如实说魂接不上。
     nonisolated static var defaultOracle: OracleProvider? {
-        OracleAssembly.makeProvider()
+        OracleAssembly.makeProvider(device: AppAttestDeviceProof.shared, region: StoreKitRegion())
     }
 
     // MARK: 版式（回应写在哪）
