@@ -7,6 +7,9 @@ name = "tomriddlesdiary"
 main = "src/entry-worker.ts"
 compatibility_date = "2026-12-15"
 workers_dev = true
+# 关掉预览地址：不写时 wrangler 默认开，每个上传过的版本都会多一个公开地址
+# （<版本>-tomriddlesdiary.<子域>.workers.dev），带临时放行的旧版本也就一直能被访问。
+preview_urls = false
 
 [observability]
 enabled = false

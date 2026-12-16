@@ -234,7 +234,7 @@ App 里的声音**全部由本项目的代码在运行时程序化合成**（滤
 |---|---|
 | G1 | ⚙ 转发服务（`server/`）写完待部署：持永久 Key、App Attest 校验 + 临时放行开关、按设备日限额（未经测量）、challenge 防重放、只转发不保存、日志只有元数据 |
 | G2 | ✅ Release 只调自建后端（`BackendTransport`），请求里没有 Authorization；Debug 仍直连 DeepSeek |
-| G3 | ✅ 接线：Release 用 `Config/Release-Info.plist` 放 `BACKEND_OVERSEAS_HOST` / `BACKEND_CHINA_HOST`（第一期都空，部署后填海外），App Attest entitlement 只挂 Release |
+| G3 | ✅ 接线：Release 用 `Config/Release-Info.plist` 放 `BACKEND_OVERSEAS_HOST` / `BACKEND_CHINA_HOST`（海外已填 `tomriddlesdiary.yuan7407.workers.dev`，大陆待备案后填），App Attest entitlement 只挂 Release |
 | G4 | ⚙ 海外账号走 Cloudflare Workers；中国大陆账号等上海服务器备案对外后再接，在那之前先试海外、连不上就明说。无论哪条路，日记都经 DeepSeek（杭州）处理 |
 
 ### H 清理计划
