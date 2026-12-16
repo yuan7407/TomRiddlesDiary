@@ -51,7 +51,7 @@ Sources/                  App 源码
   Resources/Fonts/         印刷体（思源宋体子集）+ 名牌字体（IM Fell 子集），各附 OFL 授权
 Tests/                    XCTest（与 Sources 同级，不打进 App）
 C1-response-quality-set.md 模型评测集（11 段样张 + 参考答案 + 各家实测）。是**数据不是文档**
-docs/                     隐私政策（privacy-policy.md 中文、privacy-policy.en.md 英文；托管网址待定）
+docs/                     隐私政策（privacy-policy.md 中文、privacy-policy.en.md 英文；托管在 https://tomriddlesdiary.yuan7407.workers.dev/privacy ，由 server/ 构建时嵌入）
 Config/                   Secrets.xcconfig（你的 key，一行，已 gitignore，只挂 Debug）+ Info.plist（Debug 接线）+ Release-Info.plist（Release 只放后端主机名）+ TomRiddlesDiary.entitlements（App Attest，只挂 Release）
 server/                   安全后端（计划 G，TypeScript，零运行时依赖）：Cloudflare Workers 与 Node 20 共用一份代码；不编进 App，说明见 server/README.md
 scripts/                  repo_check.sh（提交前检查）、check_oracle_key.sh（验 key）
@@ -71,7 +71,7 @@ scripts/                  repo_check.sh（提交前检查）、check_oracle_key.
 | 手感数值 | ⚙️ 结构都修完了，**数值没有真人笔迹依据**（A10 量尺已就位） |
 | 回应边上的小画 | ✅ 10 个手绘小画，话题精准对上才出（模型选、本地拦危机轮次与限频），逐笔画在他的话旁边（V 组）。**还没人在真机上看过它长出来** |
 | 存储 / 删除数据 | ⚙ 他的记忆（K 组）与对话历史（Q1）加密存在本机；纸上的页还不保存，关掉 App 就没了；冥想盆底部可删除全部日记（Q4，两步确认） |
-| 安全后端（G 组） | ⚙ 服务端与客户端接线都写完、有测试，**还没部署**：Release 的后端主机名还是空的，所以正式包里魂仍说接不上。Debug 照旧直连。App Attest 校验等 Team ID；在那之前只有临时放行开关（风险见 server/README.md） |
+| 安全后端（G 组） | ⚙ 2026-12-16 海外后端已部署到 Cloudflare Workers（`tomriddlesdiary.yuan7407.workers.dev`），Release 已填这个主机名；Debug 照旧直连。**Worker 上的 DeepSeek key 被上游拒（401，用户 16:17 UTC 重放后复测仍 401），魂还说不出话，待用户核对 key**。App Attest 校验等 Team ID；在那之前临时放行开着，到 2026-12-23 14:49 UTC 自动关（风险见 server/README.md）。上海服务器未写入，等备案 |
 | 上架就绪（L 组） | ⚙ 2026-12-15：bundle ID、显示名、加密申报、隐私清单、中英本地化、开场同意（画勾）、通知提醒、求助条按地区、图标、隐私政策草稿都已做；普通 iPhone / iPad 兼容模式上同意书不出现已修（见 L7），待用户确认项见 MEMORY「待用户决定」第 6 条 |
 
 ## 运行与验证
@@ -100,7 +100,7 @@ xcodebuild -project TomRiddlesDiary.xcodeproj -scheme TomRiddlesDiary \
 bash scripts/repo_check.sh
 ```
 
-预期 `608 tests, 0 failures` 与 `✓ 检查通过`（2026-12-16 声音与冥想盆都合入后实测：iPhone Duo 跳过 6 条，iPhone 17 跳过 10 条；跳过的是真钥匙串删除、27 才有的识别和两类真模型实测）。真模型实测默认跳过：测人设在 xcodebuild 前加 `TEST_RUNNER_TOM_LIVE_EVAL=1`（`PersonaLiveEvalTests`），测涂鸦与小画加 `TEST_RUNNER_LIVE_ORACLE=1`（`LiveOracleProbeTests`），都会联网花钱。
+预期 `637 tests, 0 failures` 与 `✓ 检查通过`（2026-12-16 计划 G 合入后在 iPhone Duo 实测，跳过 6 条；iPhone 17 上最后一次是 608 个时，跳过 10 条；跳过的是真钥匙串删除、27 才有的识别和两类真模型实测）。真模型实测默认跳过：测人设在 xcodebuild 前加 `TEST_RUNNER_TOM_LIVE_EVAL=1`（`PersonaLiveEvalTests`），测涂鸦与小画加 `TEST_RUNNER_LIVE_ORACLE=1`（`LiveOracleProbeTests`），都会联网花钱。
 
 模拟器能跑不等于体验通过：手感、书写节奏、触感、毫米换算和中文识别都必须 Duo 真机主观评审。
 
@@ -232,7 +232,7 @@ App 里的声音**全部由本项目的代码在运行时程序化合成**（滤
 
 | 编号 | 内容 |
 |---|---|
-| G1 | ⚙ 转发服务（`server/`）写完待部署：持永久 Key、App Attest 校验 + 临时放行开关、按设备日限额（未经测量）、challenge 防重放、只转发不保存、日志只有元数据 |
+| G1 | ⚙ 转发服务（`server/`）海外已部署到 Cloudflare Workers，上海待备案：持永久 Key、App Attest 校验 + 临时放行开关、按设备日限额（未经测量）、challenge 防重放、只转发不保存、日志只有元数据 |
 | G2 | ✅ Release 只调自建后端（`BackendTransport`），请求里没有 Authorization；Debug 仍直连 DeepSeek |
 | G3 | ✅ 接线：Release 用 `Config/Release-Info.plist` 放 `BACKEND_OVERSEAS_HOST` / `BACKEND_CHINA_HOST`（海外已填 `tomriddlesdiary.yuan7407.workers.dev`，大陆待备案后填），App Attest entitlement 只挂 Release |
 | G4 | ⚙ 海外账号走 Cloudflare Workers；中国大陆账号等上海服务器备案对外后再接，在那之前先试海外、连不上就明说。无论哪条路，日记都经 DeepSeek（杭州）处理 |
