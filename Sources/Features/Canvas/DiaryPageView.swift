@@ -50,6 +50,11 @@
 //  规则没改，改的是 `BookHinge` 在没有合页的设备上终于会报姿态（`BookPosture.withoutHinge`），
 //  普通 iPhone / iPad 兼容模式翻开封面后同意书照常出现。
 //
+//  声音（决策 100，`DiarySound`）：翻开 / 合上本子跟着封面的那声重触感响；掀开手机时只在封面盖着时响
+//  （`CoverState.opensBook`，先问再改封面状态）；翻页跟着 `pageTurnCount` 和半合着翻旧页响；
+//  你写字的沙沙声来自画布的 `onPenMotion`，他写字的沙沙声和触感在同一处开停。改动都贴着原有的触感和封面那几行，
+//  因为冥想盆分支会大改这个 body，贴着原处合并时最好认。
+//
 
 import PencilKit
 import SwiftUI
@@ -72,6 +77,8 @@ struct DiaryPageView: View {
     @State private var turningBack = true
     /// 他写字时手上沙沙的触感（计划 P10）。
     @State private var haptics = WritingHaptics()
+    /// 翻书、写字、背景乐（决策 100）。声音开关的钩子是 `sound.setEnabled(_:)`。
+    @State private var sound = DiarySound()
     @Environment(\.scenePhase) private var scenePhase
 
     /// 开场白（他的话，在 Persona.json）。读一次就够：人设在一次运行里不会变。
@@ -105,7 +112,8 @@ struct DiaryPageView: View {
                         drawingRevision: model.drawingRevision,
                         onStrokeBegan: { model.strokeBegan() },
                         onStrokeFinished: { model.strokeFinished($0) },
-                        onPencilHoverChanged: { model.hoverChanged($0) }
+                        onPencilHoverChanged: { model.hoverChanged($0) },
+                        onPenMotion: { sound.penMoved($0) }
                     )
 
                     // 你这一轮被纸喝下去，喝完留一层压痕（计划 P4）。
@@ -226,8 +234,8 @@ struct DiaryPageView: View {
                     if showsCover {
                         BookCoverView(
                             closesWithMotion: cover.closesWithMotion,
-                            onOpened: { cover.opened() },
-                            onCloseMotionPlayed: { cover.closeMotionPlayed() }
+                            onOpened: { cover.opened(); sound.play(.bookOpen) },
+                            onCloseMotionPlayed: { cover.closeMotionPlayed(); sound.play(.bookClose) }
                         )
                     }
                 }
@@ -235,6 +243,9 @@ struct DiaryPageView: View {
                 // 可书写区域由这里算（页边距是视图尺寸的函数，模型不认识视图）。
                 // 没有它魂定不了落点，所以一有尺寸就要报过去。
                 .animation(pageTurn, value: model.pageTurnCount)
+                // 翻页的声音：写满自动翻页，和半合着翻旧页（离开半合着时 `browsing` 先被清掉、姿态后变，所以不响）。
+                .onChange(of: model.pageTurnCount) { sound.play(.pageTurn) }
+                .onChange(of: model.browsing) { if posture == .ajar { sound.play(.pageTurn) } }
                 .onAppear { reportPageArea(geometry.size, insets: insets, safeTop: screen.safeAreaInsets.top) }
                 .onChange(of: geometry.size) { _, new in
                     reportPageArea(new, insets: pageInsets(new, safe: screen.safeAreaInsets), safeTop: screen.safeAreaInsets.top)
@@ -248,6 +259,7 @@ struct DiaryPageView: View {
                     Color.clear.onChange(of: reported.fold, initial: true) { _, fold in reportedFold = fold }
                 })
                 .onBookPostureChange { new in
+                    if cover.opensBook(from: posture, to: new) { sound.play(.bookOpen) }
                     cover.postureChanged(from: posture, to: new)
                     model.postureChanged(new)
                     posture = new
@@ -287,14 +299,19 @@ struct DiaryPageView: View {
         .onChange(of: model.reply?.playback) { _, playback in
             if case .playing(let since)? = playback, let reply = model.reply {
                 haptics.play(reply.sequence, from: (ContinuousClock.now - since).inSeconds)
+                sound.playReplyScratch(reply.sequence, since: since)
             } else {
                 haptics.stop()
+                sound.stopReplyScratch()
             }
         }
         // 切到后台、锁屏：回来时是封面（用户 2026-11-18 定）。
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { cover.leftTheApp() }
+            if phase == .background { sound.sceneWentBackground() }
+            if phase == .active { sound.sceneBecameActive() }
         }
+        .task { await sound.start() }
         .accessibilityLabel("日记页")
     }
 

@@ -17,12 +17,15 @@
 //  - `PKToolPicker` 不接：产品原则是写字那张纸上不放控件。用户只有一支笔，
 //    不选颜色不选粗细——魂的回应也一样。工具选择器留到确有需要时再谈。
 //
-//  三个事件与它们各自的用途（2026-08-29，计划 E3c/E3d）：
+//  四个事件与它们各自的用途（2026-08-29，计划 E3c/E3d；第四个 2026-11 加，决策 100）：
 //  - 落笔（`canvasViewDidBeginUsingTool`）：成页倒计时的取消点，也是打断重播的
 //    触发点。必须用落笔而不是「这一笔写完」——你正在写的时候，纸不该有自己的动作。
 //  - 抬笔（`canvasViewDidEndUsingTool`）：读笔画、识别、重新开始等待。
 //    不用 `canvasViewDrawingDidChange`，那个在一笔的绘制过程中会连续触发。
 //  - Apple Pencil 悬停：说明你还在写，用来延长等待。
+//  - 笔的移动（`onPenMotion`）：写字声跟着笔速走。接法是给 PencilKit 自己的
+//    `drawingGestureRecognizer` 多挂一个 target，只旁听它的状态和位置，不替换、不改它——
+//    画笔照旧由 PencilKit 处理，延迟和笔迹不受影响。delegate 的落笔/抬笔只有两头，没有中间的位置，所以要另接。
 //
 
 import PencilKit
@@ -63,6 +66,10 @@ struct HandwritingCanvas: UIViewRepresentable {
     /// 悬停本来就只是加分信号，主信号不依赖它。
     let onPencilHoverChanged: (Bool) -> Void
 
+    /// 笔落下、移动、抬起（画布不滚动不缩放，所以位置就是页面坐标）。写字声用。
+    /// 有默认值：不需要声音的调用方（预览）不用传。
+    var onPenMotion: (PenMotion) -> Void = { _ in }
+
     func makeUIView(context: Context) -> PKCanvasView {
         let canvas = PKCanvasView()
         canvas.delegate = context.coordinator
@@ -99,6 +106,12 @@ struct HandwritingCanvas: UIViewRepresentable {
         hover.allowedTouchTypes = [UITouch.TouchType.pencil.rawValue as NSNumber]
         canvas.addGestureRecognizer(hover)
 
+        // 旁听画笔手势（见文件头「笔的移动」）：只加 target，不动识别器本身。
+        canvas.drawingGestureRecognizer.addTarget(
+            context.coordinator,
+            action: #selector(Coordinator.drawingGestureChanged(_:))
+        )
+
         return canvas
     }
 
@@ -108,6 +121,7 @@ struct HandwritingCanvas: UIViewRepresentable {
         context.coordinator.onStrokeBegan = onStrokeBegan
         context.coordinator.onStrokeFinished = onStrokeFinished
         context.coordinator.onPencilHoverChanged = onPencilHoverChanged
+        context.coordinator.onPenMotion = onPenMotion
 
         // 只在真的不一样时才赋值。
         //
@@ -131,7 +145,8 @@ struct HandwritingCanvas: UIViewRepresentable {
         Coordinator(
             onStrokeBegan: onStrokeBegan,
             onStrokeFinished: onStrokeFinished,
-            onPencilHoverChanged: onPencilHoverChanged
+            onPencilHoverChanged: onPencilHoverChanged,
+            onPenMotion: onPenMotion
         )
     }
 
@@ -147,15 +162,18 @@ struct HandwritingCanvas: UIViewRepresentable {
         var onStrokeBegan: () -> Void
         var onStrokeFinished: (PKDrawing) -> Void
         var onPencilHoverChanged: (Bool) -> Void
+        var onPenMotion: (PenMotion) -> Void
 
         init(
             onStrokeBegan: @escaping () -> Void,
             onStrokeFinished: @escaping (PKDrawing) -> Void,
-            onPencilHoverChanged: @escaping (Bool) -> Void
+            onPencilHoverChanged: @escaping (Bool) -> Void,
+            onPenMotion: @escaping (PenMotion) -> Void
         ) {
             self.onStrokeBegan = onStrokeBegan
             self.onStrokeFinished = onStrokeFinished
             self.onPencilHoverChanged = onPencilHoverChanged
+            self.onPenMotion = onPenMotion
         }
 
         func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
@@ -205,6 +223,24 @@ struct HandwritingCanvas: UIViewRepresentable {
                 onPencilHoverChanged(true)
             default:
                 onPencilHoverChanged(false)
+            }
+        }
+
+        /// 画笔手势的状态变化 → 笔落下 / 移动 / 抬起。
+        /// `.cancelled`/`.failed` 也当抬起：写字声宁可早停，也不能因为一次异常状态一直响下去。
+        @objc
+        func drawingGestureChanged(_ recognizer: UIGestureRecognizer) {
+            let location = recognizer.location(in: recognizer.view)
+            let point = Point2D(x: Double(location.x), y: Double(location.y))
+            switch recognizer.state {
+            case .began:
+                onPenMotion(.began(point, .now))
+            case .changed:
+                onPenMotion(.moved(point, .now))
+            case .ended, .cancelled, .failed:
+                onPenMotion(.ended)
+            default:
+                break
             }
         }
     }

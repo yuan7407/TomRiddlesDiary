@@ -60,6 +60,28 @@ nonisolated final class CoverStateTests: XCTestCase {
         XCTAssertFalse(cover.closesWithMotion)
     }
 
+    /// 翻开本子的声音（决策 100）：只有把盖着封面的本子掀开才响。
+    func testUnfoldingTheClosedCoverOpensTheBook() {
+        XCTAssertTrue(CoverState().opensBook(from: .closed, to: .flat))
+        XCTAssertTrue(CoverState().opensBook(from: .closed, to: .ajar))
+    }
+
+    func testFirstPostureReportDoesNotOpenTheBook() {
+        XCTAssertFalse(CoverState().opensBook(from: nil, to: .flat), "启动时头一次报姿态不是翻开")
+    }
+
+    func testMovingBetweenOpenPosturesDoesNotOpenTheBook() {
+        XCTAssertFalse(CoverState().opensBook(from: .flat, to: .ajar))
+        XCTAssertFalse(CoverState().opensBook(from: .ajar, to: .flat))
+    }
+
+    /// 已经在外屏上滑开过（那时响过一声），再掀开手机不再响第二声。
+    func testUnfoldingAfterSwipingOpenDoesNotOpenAgain() {
+        var cover = CoverState()
+        cover.opened()
+        XCTAssertFalse(cover.opensBook(from: .closed, to: .flat))
+    }
+
     /// 提示：慢慢掀开 → 停住 → 合回去。两头合严（循环不跳），中间到顶，任何时候都不超过 1。
     func testHintOpensTheCoverAndClosesItBeforeTheLoopRestarts() {
         let m = CoverLook.Motion.self

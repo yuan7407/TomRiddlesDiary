@@ -49,6 +49,15 @@ nonisolated struct CoverState: Equatable, Sendable {
         closesWithMotion = false
     }
 
+    /// 这次姿态变化是不是「把盖着封面的本子掀开」——翻开本子的声音在这时响（决策 100）。
+    ///
+    /// 只有从合着（封面盖着）掀开才算：启动时头一次报姿态（`old == nil`）不算，摊开和半开之间变来变去不算，
+    /// 已经在外屏上滑开过封面（`openedOnOuter`，那时已经响过一声）再掀开也不算——一次翻开只响一声。
+    /// 必须在 `postureChanged(from:to:)` 之前问：那一步不改 `openedOnOuter`，但先问才不依赖这一点。
+    func opensBook(from old: BookPosture?, to new: BookPosture) -> Bool {
+        old == .closed && new != .closed && !openedOnOuter
+    }
+
     /// 合页姿态变了：从开着变成合上，就回到封面，并演一遍合回来。
     mutating func postureChanged(from old: BookPosture?, to new: BookPosture) {
         guard new == .closed, let old, old != .closed else { return }

@@ -30,9 +30,11 @@ Sources/                  App 源码
     PageAppearance        纸色、墨色（湿 / 干 / 沉）、墨线宽度、页边距
     BookFeel / InkTone    对开这一批新常量：笔法、节奏、断行、墨的干湿、合页角度、触感
     CoverLook             外屏封面的皮面、护角、名牌、翻开手势（S 组）
+    SoundFeel             声音：每个音效的配方、背景乐、写字声、混音音量与淡入淡出（决策 100）
   Features/Canvas/        写字的那张纸（DiaryPageView 首屏 + DiaryPageModel 状态机）
   Features/Response/      魂的回应：ReplyComposer 装配点、HandwritingReplayView 逐笔生长
   Features/Book/          这本书的样子：纸纹、印刷体、外屏封面（BookCover + Metal 着色器）、合页姿态（BookHinge）
+  Features/Audio/         声音播放（DiarySound + SoundBank）：唯一碰 AVFoundation 的地方
   Data/                   他的记忆：DiaryMemory（记什么、何时压缩）、MemoryVault（加密存在手机上）
   Handwriting/            文字 → 纸上位置（纯逻辑，与 StrokeEngine 平级）
     GlyphStrokeProvider   字 → 笔顺中线
@@ -40,6 +42,7 @@ Sources/                  App 源码
     ReplyPlacement        回应落在页面哪里（E9e）
   StrokeEngine/           手绘化、生长几何、重播时序，以及对开的笔法 / 节奏 / 墨（纯逻辑）
   Spread/                 对开版面与合页姿态的纯数据（只依赖 Foundation）
+  Sound/                  声音的程序化合成：滤波噪声、振荡器、包络、背景乐循环、笔声（纯逻辑，只依赖 Foundation）
   Oracle/                 魂：provider、人设加载、「下笔的样子」、记事的说明（MemoryPrompt）
   Calibration/            用真人笔迹量手感参数（A10，只依赖 Foundation）
   Resources/GlyphStrokes/  字形笔顺数据 + Arphic 授权正文
@@ -93,6 +96,24 @@ bash scripts/repo_check.sh
 预期 `504 tests, 0 failures`（iPhone Duo 与 iPhone 17 模拟器都是这个数，其中 1 条默认跳过，见括号）与 `✓ 检查通过`（`PersonaLiveEvalTests` 默认跳过；要拿真模型测人设，在 xcodebuild 前加 `TEST_RUNNER_TOM_LIVE_EVAL=1`，会联网花钱）。
 
 模拟器能跑不等于体验通过：手感、书写节奏、触感、毫米换算和中文识别都必须 Duo 真机主观评审。
+
+## 声音素材来源与授权
+
+App 里的声音**全部由本项目的代码在运行时程序化合成**（滤波的种子噪声、正弦振荡器、包络），App 包里的音频文件数为 **0**。
+合成代码在 `Sources/Sound/`，参数全部在 `Sources/Configuration/SoundFeel.swift`，播放在 `Sources/Features/Audio/`。
+以后若要引入任何外部音频（录音、采样、音色库、音乐），**必须先在这张表里登记来源、授权和链接，再放进仓库**；没登记的不许进。
+
+| 声音 | 由谁生成（文件 / 函数） | 参数（`SoundFeel`） | 来源 | 授权 | 包内音频文件 |
+|---|---|---|---|---|---|
+| 翻开本子 | `SoundRecipe.render`（`Sound/SoundRecipe.swift`） | `bookOpen` | 本项目代码运行时程序化合成 | 本项目自有，不含任何第三方录音/采样/音色库，可商用发行 | 0 |
+| 合上本子 | `SoundRecipe.render` | `bookClose` | 本项目代码运行时程序化合成 | 同上 | 0 |
+| 翻页 | `SoundRecipe.render` | `pageTurn` | 本项目代码运行时程序化合成 | 同上 | 0 |
+| 冥想盆打开 | `SoundRecipe.render` | `pensieveOpen` | 本项目代码运行时程序化合成 | 同上 | 0 |
+| 冥想盆合上 | `SoundRecipe.render` | `pensieveClose` | 本项目代码运行时程序化合成 | 同上 | 0 |
+| 小画浮现 | `SoundRecipe.render` | `vignette` | 本项目代码运行时程序化合成 | 同上 | 0 |
+| 背景乐（32 秒无缝循环） | `AmbientLoopRecipe.render`（`Sound/AmbientLoop.swift`） | `ambient` | 本项目代码运行时程序化合成 | 同上 | 0 |
+| 你写字的沙沙声 | `PenScratch.texture`（`Sound/PenScratch.swift`） | `penScratch`、`penFollower` | 本项目代码运行时程序化合成 | 同上 | 0 |
+| 他写字的沙沙声 | `PenScratch.track`（按他这段回应的笔画时序生成） | `penScratch` | 本项目代码运行时程序化合成 | 同上 | 0 |
 
 ## 计划
 
@@ -290,7 +311,7 @@ bash scripts/repo_check.sh
 | S5（翻开） | ✅ 2026-11-18（待真机手感）。从右往左拖，封面绕左边书脊 3D 转开、转离光源变暗、压在纸上的影子变淡；过 38% 或甩得够快就翻开，否则弹回；**封面静着 3 秒没人碰，封面自己从书口那边朝你掀起约 10°、书口透出暖光，再合上（3 秒，循环，无文字），教你把手机掀开；碰一下就从头数**（2026-11-19 用户更正：提示的是掀开 Duo，不是滑；滑动翻开保留给以后的 iPad / 单屏 iPhone）；「减少动态效果」时只淡出 |
 | S6（翻开后在外屏） | ✅ 2026-11-18。纸露出来他才开口（一次启动一次）：不知道你的称呼就问「怎么称呼你？」，知道了就说「你回来了，<称呼>」；外屏上两句写在页顶，下面隔一段印提示（2026-11-19 起不划线）；你写下称呼，他记住（K2） |
 | S7（合上回封面） | ✅ 2026-11-18（「合上时没写完的那句先交出去」属 P7，未做）。从摊开合上：封面从翻开的样子落回来、落定时闷闷一下；切后台、锁屏回来直接是封面 |
-| S8（触感与声音） | 翻开、合上落定各有一下重的触感。拖动阻尼与声音暂不做 |
+| S8（触感与声音） | 翻开、合上落定各有一下重的触感；拖动阻尼暂不做。✅ 2026-12 声音（决策 100，**音量都没在真机上听过**）：翻开（外屏滑开、掀开手机）、合上落定、翻页（写满自动翻页、半合着翻旧页）、你写字的沙沙声跟着笔速、他写字的沙沙声和笔画同步（被你打断就停）、隐约的背景乐。会话是 `.ambient`：跟着静音键走、和别的 App 混放。冥想盆开合与小画浮现的音效已合成好，**调用处等冥想盆分支合入后接**；声音开关的钩子是 `DiarySound.setEnabled(_:)`，开关界面也等那时放进冥想盆最后一页。素材来源见下方「声音素材来源与授权」 |
 | S9（无障碍） | ✅ 2026-11-18。VoiceOver 读出名牌文字，有「翻开」操作 |
 | S10（验收） | 待你在真机外屏上看：封面和参考图像不像、翻开弹回合上的手感（模拟器的合页只能在 DeviceHub 里手动开合） |
 
