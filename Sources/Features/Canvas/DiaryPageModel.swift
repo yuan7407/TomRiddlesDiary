@@ -36,6 +36,10 @@
 //  每一轮写上纸的回应另记进 `archive`（对话历史，加密落盘，只给冥想盆看；2026-12-16 起上纸成功之后才记）；`retire()` 给「删除全部日记」用：
 //  删文件之前先让这一页停下，不让还在路上的那一轮把旧记忆写回去。
 //
+//  ── 2026-12-16：冥想盆开着时回应先不写；画的那一轮用哪种语言回（用户定）──
+//  冥想盆开着时到的回应攒在 `heldForPensieve`，关上（`pensieveClosed()`）再逐笔写；请求照常发。
+//  请求带上 `drawingLanguage`：记住的当前主要语言（写字那一轮顺带记进记忆），没有就是默认回复语言。
+//
 //  ── 2026-12-15：回应边上的小画（计划 V 组，决策 99）──
 //  模型在回答里多给一行「小画：」（默认「无」）。这里用 `VignetteGate` 再拦一道：危机轮次（关照：是）一律不画、
 //  清单外不画、离上一次不到 `VignetteLook.minimumRoundsBetween` 轮不画（本次启动内计数，不落盘）。
@@ -228,6 +232,8 @@ final class DiaryPageModel {
     let memory: SoulMemory
     /// 冥想盆的对话历史（计划 Q1）：每一轮写上纸的回应都记一条。只给冥想盆看，从不发给模型。
     let archive: SoulArchive
+    /// 默认回复语言（语言代码）：画或看不清的那一轮、又还没记住当前主要语言时用它。启动时定（见 `ReplyLanguage`）。
+    private let defaultReplyLanguage: String?
     /// 回应边上小画的笔画（计划 V1）。nil 只会是打包错误（init 里 DEBUG 断言），那时一律不画。
     private let vignettes: VignetteCatalog?
     /// 下一轮离上一次画小画那一轮隔几轮（相邻为 1，`VignetteGate.decide` 的 `roundsSinceLast`）。
@@ -261,8 +267,10 @@ final class DiaryPageModel {
         composer: ReplyComposer = ReplyComposer(),
         memory: SoulMemory = SoulMemory(vault: nil),
         archive: SoulArchive = SoulArchive(vault: nil),
-        vignettes: VignetteCatalog? = try? VignetteCatalog.bundled()
+        vignettes: VignetteCatalog? = try? VignetteCatalog.bundled(),
+        defaultReplyLanguage: String? = ReplyLanguage.deviceDefault()
     ) {
+        self.defaultReplyLanguage = defaultReplyLanguage
         self.reader = reader
         self.recognizer = recognizer
         self.trigger = trigger
@@ -753,7 +761,9 @@ final class DiaryPageModel {
             let remembered = memory.remembered
             spoken = try await oracle.respond(to: OracleRequest(
                 text: text, strokeCount: strokeCount, manner: manner, handwriting: handwriting,
-                history: remembered.turns, opening: openingSaid, name: remembered.name, summary: remembered.summary
+                history: remembered.turns, opening: openingSaid, name: remembered.name, summary: remembered.summary,
+                // 这一轮若是画或看不清，用记住的当前主要语言回；没记住过就用默认回复语言（2026-12-16 用户定）。
+                drawingLanguage: remembered.language ?? defaultReplyLanguage
             ))
         } catch let failure as OracleFailure {
             fallSilent(failure)
@@ -787,7 +797,9 @@ final class DiaryPageModel {
         // K9（2026-12-15）：画的那一轮记成「（画了：…）」，他下一轮接得上你画的东西；「看不清」那一轮不记——
         // 那不是你写的话，记了以后每一轮都会当成「他写：看不清」发出去。取舍见 `HeardOnPage` 文件头。
         if let you = spoken.heardOnPage?.forMemory {
-            memory.record(OracleTurn(you: you, him: spoken.text), name: spoken.name)
+            // 写了字的那一轮顺带记下它的语言（当前主要语言）；画的那一轮不动它。
+            let language: String? = if case .words(let words) = spoken.heardOnPage { ReplyLanguage.of(words) } else { nil }
+            memory.record(OracleTurn(you: you, him: spoken.text), name: spoken.name, language: language)
             Task { [memory] in await memory.foldIfNeeded(using: oracle) }
         }
         // 小画（V2）：模型只是建议，本地再拦危机轮次、清单外与限频。
@@ -800,12 +812,53 @@ final class DiaryPageModel {
         print("── 魂 ── 读到「\(spoken.heard ?? "—")」 语气 \(spoken.mood ?? "—") 关照 \(spoken.needsCare ? "是" : "否")")
         print("── 小画（V2）── 模型选「\(spoken.vignette ?? "无")」→ 画「\(vignetteLabel ?? "无")」（距上一次 \(roundsSinceVignette.map(String.init) ?? "—") 轮）")
         #endif
+        let held = HeldReply(text: spoken.text, vignette: vignetteLabel,
+                             turn: ArchivedTurn(date: Date(), heard: spoken.heardOnPage, him: spoken.text, topic: spoken.topic))
+        // 冥想盆开着（2026-12-16 用户选 B）：请求照常发、回应照常收，但先不写——等你关上冥想盆，再当着你的面一笔一笔写。
+        // 阶段留在「在问魂」：你关上以后又先落了笔，这一轮照旧作废（同上面那条判据）。
+        if pensieveIsOpen {
+            heldForPensieve = held
+            #if DEBUG
+            print("── 冥想盆 ── 回应到了，冥想盆开着，等关上再写")
+            #endif
+            return
+        }
+        await write(held)
+    }
+
+    /// 收到了、还没写上纸的一段回应（冥想盆开着时攒着）。
+    private struct HeldReply {
+        let text: String
+        let vignette: String?
+        let turn: ArchivedTurn
+    }
+
+    /// 冥想盆是不是开着（从开始吸入到完全关上为止）。界面在开始打开、完全关上时告诉这里。
+    private(set) var pensieveIsOpen = false
+    /// 冥想盆开着时到了的那段回应。关上时写。
+    private var heldForPensieve: HeldReply?
+
+    /// 冥想盆开始打开：之后到的回应先不写。
+    func pensieveOpened() { pensieveIsOpen = true }
+
+    /// 冥想盆完全关上了：开着时到了的回应现在写（纸已经完全露出来，看得见一笔一笔长出来）。
+    func pensieveClosed() {
+        pensieveIsOpen = false
+        guard let held = heldForPensieve else { return }
+        heldForPensieve = nil
+        // 攒着的时候不会有新落笔（冥想盆盖住了纸），这里再查一次只是守住「阶段变了就作废」那条规则。
+        guard phase == .askingSoul else { return }
+        Task { await write(held) }
+    }
+
+    /// 写上纸；真写上了才记进冥想盆的对话历史。
+    private func write(_ held: HeldReply) async {
         // 冥想盆的对话历史（Q1）：每一轮写上纸的回应都记一条，包括「看不清」那一轮——那也是对话的一部分，
-        // 而且只在本机。和上面的记忆不同，历史从不发给模型，压记忆也不删它（见 `SoulArchive` 文件头）。
+        // 而且只在本机。和记忆不同，历史从不发给模型，压记忆也不删它（见 `SoulArchive` 文件头）。
         // 上纸成功之后才记（2026-12-16 converge 评审）：排版失败时纸上印的是「魂这次没能回应」，
         // 冥想盆里就不能有一条纸上从没出现过的「他回了」。
-        if await writeOnPage(spoken.text, vignette: vignetteLabel) {
-            archive.record(ArchivedTurn(date: Date(), heard: spoken.heardOnPage, him: spoken.text, topic: spoken.topic))
+        if await writeOnPage(held.text, vignette: held.vignette) {
+            archive.record(held.turn)
         }
     }
 

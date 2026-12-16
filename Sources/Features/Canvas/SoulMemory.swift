@@ -12,6 +12,7 @@
 //  用户 2026-11-18 定：记忆默认开着，不做开关、不做遗忘按钮（先测试）。
 //  2026-12-15 加 `retire()`：冥想盆底部的「删除全部日记」（计划 Q4）删文件前先让这一份停笔。
 //  对话全文另存在 `SoulArchive`（冥想盆用），压记忆不影响它。
+//  2026-12-16 加：`record` 顺带记下这一句的语言（当前主要语言，见 `DiaryMemory`）。
 //
 
 import Foundation
@@ -66,9 +67,9 @@ final class SoulMemory {
         }
     }
 
-    /// 记下一轮，顺便记下这一句里说出的称呼。
-    func record(_ turn: OracleTurn, name: String?) {
-        remembered.record(turn, name: name)
+    /// 记下一轮，顺便记下这一句里说出的称呼与这一句的语言（2026-12-16：当前主要语言）。
+    func record(_ turn: OracleTurn, name: String?, language: String? = nil) {
+        remembered.record(turn, name: name, language: language)
         persist()
     }
 

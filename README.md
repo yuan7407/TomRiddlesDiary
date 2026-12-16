@@ -89,7 +89,7 @@ xcodebuild -project TomRiddlesDiary.xcodeproj -scheme TomRiddlesDiary \
 bash scripts/repo_check.sh
 ```
 
-预期 `497 tests, 0 failures` 与 `✓ 检查通过`（2026-12-16 实测：iPhone Duo iOS 27.3 跳过 4 条，iPhone 17 iOS 26.5 跳过 8 条，跳过的是真实 provider 实测、真钥匙串与 27 才有的识别）。
+预期 `506 tests, 0 failures` 与 `✓ 检查通过`（2026-12-16 实测：iPhone Duo iOS 27.3 跳过 5 条，iPhone 17 iOS 26.5 跳过 9 条，跳过的是真实 provider 实测、真钥匙串与 27 才有的识别）。
 
 模拟器能跑不等于体验通过：手感、书写节奏、触感、毫米换算和中文识别都必须 Duo 真机主观评审。
 

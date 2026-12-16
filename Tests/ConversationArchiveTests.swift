@@ -2,7 +2,7 @@
 //  ConversationArchiveTests.swift
 //  测试目标：冥想盆的对话历史（计划 Q1，2026-12-15，决策 98）——怎么分组、怎么加密存、跨启动还在、坏了不覆盖、
 //  和记忆压缩互不影响；模型每轮给的「主题」怎么解析；每一轮怎么写进历史、历史不外发；
-//  没写上纸的回应不进历史（2026-12-16 加）。
+//  没写上纸的回应不进历史、冥想盆开着时回应等关上再写（2026-12-16 加）。
 //
 //  为什么测这些：历史出错的后果用户当场看不见（悄悄少了几轮、悄悄覆盖了旧历史、悄悄发给了模型），
 //  所以每条规则都要机器守着。
@@ -216,5 +216,25 @@ nonisolated final class ConversationArchiveTests: XCTestCase {
         }
         XCTAssertNil(model.reply)
         XCTAssertTrue(model.archive.archive.turns.isEmpty, "纸上没写出来的回应进了对话历史")
+    }
+
+    /// 冥想盆开着时回应到了（2026-12-16 用户选 B）：请求照常发，但先不写、不进历史；关上冥想盆才开始一笔一笔写。
+    @MainActor
+    func testReplyWaitsUntilThePensieveIsClosed() async throws {
+        let oracle = RecordingOracle(OracleReply(text: "这场雨要下多久？", heard: "画：一朵云在下雨", topic: "天气"))
+        let model = DiaryPageModel(recognizer: PageModelFixtures.StubReader(text: nil), trigger: PageModelFixtures.fastTrigger,
+                                   oracle: oracle)
+        model.pageAreaChanged(PageModelFixtures.pageArea)
+        model.strokeFinished(PageModelFixtures.makeDrawing(polylines: PageModelFixtures.cloudAndRain))
+        model.pensieveOpened()
+        await PageModelFixtures.waitUntil("回应到了", timeout: 10) { model.heard != nil }
+        XCTAssertNotNil(oracle.lastRequest, "冥想盆开着时请求也该照常发")
+        XCTAssertNil(model.reply, "冥想盆开着时回应在帘子后面写了")
+        XCTAssertEqual(model.phase, .askingSoul)
+        XCTAssertTrue(model.archive.archive.turns.isEmpty)
+        model.pensieveClosed()
+        await PageModelFixtures.waitUntil("关上以后开始写", timeout: 4) { model.phase == .replying }
+        XCTAssertNotNil(model.reply)
+        XCTAssertEqual(model.archive.archive.turns.count, 1)
     }
 }
