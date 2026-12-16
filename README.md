@@ -228,7 +228,7 @@ bash scripts/repo_check.sh
 | 编号 | 内容 |
 |---|---|
 | L1（bundle ID） | ✅ `com.yuan7407.tomriddlesdiary`（测试 target 加 `.tests`）。在开发者后台注册时若被占用再换；改了之后手机上原来的开发版会变成另一个 App，旧记忆不会迁过来 |
-| L2（图标） | ✅ 方案 A：外屏同款皮面 + 右侧两只黄铜护角 + 烫金「？」，1024×1024 不透明 PNG（单张 PNG 在 Xcode 27.3 仍受支持；本机命令行没有 Icon Composer 流程）。另两个方案（B 书口金光、C 纸上墨迹「？」）在运行目录 previews，待用户挑 |
+| L2（图标） | ✅ 2026-12-16 改：外屏同款皮面 + 右侧两只黄铜护角 + 黑皮烫金名牌（IM Fell English SC，OFL 1.1），1024×1024 不透明 PNG（单张 PNG 在 Xcode 27.3 仍受支持）。在用「TOM'S DIARY」（`AppIcon`）；备选「TOM RIDDLE'S DIARY」在 `AppIcon-TomRiddlesDiary`，换用只改 `ASSETCATALOG_COMPILER_APPICON_NAME`。原先烫金「？」的方案用户否了 |
 | L3（显示名） | ✅ Tom Riddle's Diary；简体中文系统下「汤姆·里德尔的日记」（`InfoPlist.xcstrings`） |
 | L4（同意界面） | ✅ 「？」手写同意书，画勾才读，勾按形状本地识别，同意存进加密记忆、可撤回（入口在冥想盆）；同意前一个请求都不发 |
 | L5（隐私政策） | ✅ 已起草 `docs/privacy-policy.md` / `.en.md`，逐条对照代码。托管网址、DeepSeek 隐私政策链接、联系方式待定 |

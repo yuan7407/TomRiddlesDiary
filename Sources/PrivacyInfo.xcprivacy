@@ -16,8 +16,10 @@
   · NSPrivacyCollectedDataTypeName：用户告诉他的称呼存进加密记忆（Sources/Data/DiaryMemory.swift
     的 name），并随每轮请求发出。只为让回应能叫出称呼，属 App 功能。
 
-  · 两项都是 Linked = false：没有账号、没有设备或用户标识随请求发出，服务器端无法把内容关联到某个人。
-    Tracking = false：见上。
+  · 两项都是 Linked = true（用户 2026-12-16 定「关联」，原先填的 false）：Apple 的隐私标签说明把相关
+    隐私法定义的「个人信息 / 个人数据」视为与用户关联；日记内容和用户给的称呼（可能就是真名）都算。
+    虽然没有账号、也没有设备或用户标识随请求发出，仍按保守口径申报。App Store Connect 里两项也要选
+    「关联」，两边必须一致。Tracking = false：见上。
 
   · NSPrivacyAccessedAPITypes 为空：按 Apple「Describing use of required reason API」
     （https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api）
@@ -43,7 +45,7 @@
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeOtherUserContent</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
-			<false/>
+			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>
 			<false/>
 			<key>NSPrivacyCollectedDataTypePurposes</key>
@@ -55,7 +57,7 @@
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeName</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
-			<false/>
+			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>
 			<false/>
 			<key>NSPrivacyCollectedDataTypePurposes</key>
