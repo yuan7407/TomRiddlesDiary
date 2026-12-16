@@ -297,7 +297,9 @@ final class DiarySound {
                     seed: reply.seed
                 )
             }.value
-            guard generation == replyGeneration, let graph, ensureEngineRunning() else { return }
+            // 取消外层 Task 不会停下 detached 的渲染，只能算完以后看一眼。`cancelFades()`（打断、换输出设备）
+            // 取消了这次但不换代号，`resume()` 紧接着会重新排一份；不看这一眼，旧的这份也会排上，同一段笔声重启两次。
+            guard !Task.isCancelled, generation == replyGeneration, let graph, ensureEngineRunning() else { return }
             // 渲染花了时间：重新算他现在写到第几秒，从那一帧接上，声音才和笔画对得上。
             let elapsed = max(0, (ContinuousClock.now - reply.since).inSeconds)
             let first = Int((elapsed * SoundFeel.sampleRate).rounded(.up))
