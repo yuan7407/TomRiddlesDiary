@@ -10,6 +10,7 @@
 //  · 只在用户画勾同意之后申请权限（`consentGiven`），用系统官方的权限弹窗；同意之前、平时写字时都不申请。
 //  · 用户拒绝了就不再追问：之后 `consentGiven`、`userWrote` 都什么也不做。想开，去系统设置里开。
 //  · 每写完一轮（`userWrote`）把提醒重排到「从现在起 `ReminderSettings.idleInterval`」之后。
+//    没同意的轮次（同意之前、撤回之后）也算写了（2026-12-16 第二轮复审）：重排只碰本机通知、没授权时什么都不做。
 //
 //  为什么只排一条、不重复（repeats: false）、永远同一个标识：一天没写提醒一次；用户不回来，也不天天追着发。
 //  同一个标识让新排的替掉旧的，所以手机上最多只有一条待发提醒。这也符合审核准则 4.5.4 对通知的克制。
@@ -64,7 +65,7 @@ nonisolated struct SystemReminderCenter: ReminderCenter {
         try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
 }
-/// 一天没写就提醒一次。由 `DiaryPageModel` 在画勾同意时、每写完一轮时调用。
+/// 一天没写就提醒一次。由 `DiaryPageModel` 在画勾同意时、每写完一轮时（不论这一轮发没发出去）调用。
 @MainActor
 final class WritingReminder {
     private let center: ReminderCenter
@@ -99,7 +100,7 @@ final class WritingReminder {
             #endif
         }
     }
-    /// 已同意的用户刚写完一轮。允许了通知才重排（替掉旧的那条）；**绝不在这里申请权限**。
+    /// 用户刚写完一轮（同意与否都算）。允许了通知才重排（替掉旧的那条）；**绝不在这里申请权限**。
     func userWrote() async {
         guard await center.permission() == .allowed else { return }
         await reschedule()

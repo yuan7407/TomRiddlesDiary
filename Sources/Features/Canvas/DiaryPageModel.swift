@@ -53,11 +53,16 @@
 //  2026-12-16 集成复审修两处撤回的时序洞：撤回发生在成页识别期间时，`askSoul` 发出前再看一次同意；
 //  撤回发生在等回应期间时，回应照常写，压记忆那个新请求由 `SoulMemory.foldIfNeeded` 拦下。
 //  落笔不冻结的例外改看 `consentNoticeOnPage`（只在同意书上纸时为 true），撤回后开场白照常被冻结。
+//  第二轮复审补第三处：撤回发生在请求往返期间、回应又触发了 provider 的重问（说漏身份 / 回错语言）时，
+//  重问是撤回之后的新请求。`askSoul` 把「现在还同意吗」交给 `respond(to:mayStillSend:)`，provider 重问前先问，不同意就不重问。
 //
 //  ── 2026-12-15 一天没写就提醒（上架就绪）──
 //  `reminder`（`WritingReminder`）只在两处被调：画勾同意那一刻（`consentWasGiven`，申请通知权限）和
-//  已同意的用户每写完一轮（`commit()` 过了同意闸门之后，把提醒往后推）。默认 nil：测试不碰系统通知。
-//  放在模型里而不是界面里：「这一轮是不是已同意用户真的写了一轮」只有模型知道。
+//  每写完一轮（`commit()` 里、同意闸门之前，把提醒往后推）。默认 nil：测试不碰系统通知。
+//  放在模型里而不是界面里：「这一轮是不是真的写了一轮」只有模型知道。
+//  2026-12-16 第二轮复审：推后提醒挪到同意闸门之前。原先只有已同意的轮次才推后，撤回同意后一直在写的人
+//  也会在一天后收到「一天没写了」，与用户定的「一天没写才提醒」和隐私政策第 6 节不符。
+//  推后只重排本机通知、没授权时什么都不做，不申请权限、不发任何东西出手机，所以没同意的轮次也可以调。
 //
 
 import Foundation
@@ -612,13 +617,14 @@ final class DiaryPageModel {
             return
         }
 
+        // 你真的写了一轮：把「一天没写」的提醒往后推（只重排本机通知，不申请权限、不发任何东西）。
+        // 放在同意闸门之前：撤回同意后照常在写的人也是「今天写了」，不该收到「一天没写了」。
+        Task { [reminder] in await reminder?.userWrote() }
         // 同意的闸门（审核准则 5.1.2(i)）：必须在任何识别、快照、请求之前。还没同意，这一轮只看是不是勾。
         guard memory.hasSharingConsent else {
             takeConsentRound(round, drawing: drawing)
             return
         }
-        // 已同意的用户真的写了一轮：把「一天没写」的提醒往后推（只重排，不申请权限）。
-        Task { [reminder] in await reminder?.userWrote() }
 
         setPhase(.understanding)
         recognitionTask?.cancel()
@@ -751,10 +757,11 @@ final class DiaryPageModel {
         let spoken: OracleReply
         do {
             let remembered = memory.remembered
+            // provider 要重问（说漏身份 / 回错语言）时先问这一句：第一次往返期间撤回了同意，就不再发第二个请求。
             spoken = try await oracle.respond(to: OracleRequest(
                 text: text, strokeCount: strokeCount, manner: manner, handwriting: handwriting,
                 history: remembered.turns, opening: openingSaid, name: remembered.name, summary: remembered.summary
-            ))
+            ), mayStillSend: { @MainActor [weak self] in self?.memory.hasSharingConsent ?? false })
         } catch let failure as OracleFailure {
             fallSilent(failure)
             return
@@ -987,9 +994,10 @@ final class DiaryPageModel {
     /// 在纸上再画一个勾就重新同意。下次翻开本子会重新写同意书。立刻存进加密记忆。
     ///
     /// 撤回时请求已经在路上（他正在想）：那一个请求收不回来，回应到了照常写在纸上；
-    /// 但之后什么都不再发——正在读字的那一轮在 `askSoul` 发出前被拦下，压记忆在 `SoulMemory.foldIfNeeded` 里被拦下。
+    /// 但之后什么都不再发——正在读字的那一轮在 `askSoul` 发出前被拦下，provider 的重问在 `respond(to:mayStillSend:)`
+    /// 里被拦下（不重问，用第一次的结果收尾），压记忆在 `SoulMemory.foldIfNeeded` 里被拦下。
     /// 不取消在途请求：取消了纸上就少一段他已经写好的回应，那是看得见的行为变化，留给用户定。
-    /// 已经排好的「一天没写」提醒不取消（本机通知，不发任何东西出手机），隐私政策第 6 节写明。
+    /// 已经排好的「一天没写」提醒不取消（本机通知，不发任何东西出手机），之后每写一轮照常往后推，隐私政策第 6 节写明。
     func revokeSharingConsent() {
         memory.revokeSharingConsent()
         #if DEBUG
