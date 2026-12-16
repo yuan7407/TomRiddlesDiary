@@ -50,7 +50,8 @@
 //  规则没改，改的是 `BookHinge` 在没有合页的设备上终于会报姿态（`BookPosture.withoutHinge`），
 //  普通 iPhone / iPad 兼容模式翻开封面后同意书照常出现。
 //
-//  声音（决策 100，`DiarySound`）：翻开 / 合上本子跟着封面的那声重触感响；掀开手机时只在封面盖着时响
+//  声音（决策 100，`DiarySound`）：翻开 / 合上本子在封面动画开头起，配方里的闷响按动画时长排、和落定的那声重触感同时；
+//  掀开手机时只在封面盖着时响
 //  （`CoverState.opensBook`，先问再改封面状态）；翻页跟着 `pageTurnCount` 和半合着翻旧页响；
 //  你写字的沙沙声来自画布的 `onPenMotion`，他写字的沙沙声和触感在同一处开停。改动都贴着原有的触感和封面那几行，
 //  因为冥想盆分支会大改这个 body，贴着原处合并时最好认。
@@ -234,8 +235,11 @@ struct DiaryPageView: View {
                     if showsCover {
                         BookCoverView(
                             closesWithMotion: cover.closesWithMotion,
-                            onOpened: { cover.opened(); sound.play(.bookOpen) },
-                            onCloseMotionPlayed: { cover.closeMotionPlayed(); sound.play(.bookClose) }
+                            // 声音在动画开头起、不在落定时起：配方的闷响按动画时长排好，正好落在落定的触感上。
+                            onOpenMotionStarted: { sound.play(.bookOpen) },
+                            onOpened: { cover.opened() },
+                            onCloseMotionStarted: { sound.play(.bookClose) },
+                            onCloseMotionPlayed: { cover.closeMotionPlayed() }
                         )
                     }
                 }

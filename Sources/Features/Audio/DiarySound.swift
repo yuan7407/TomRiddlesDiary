@@ -20,9 +20,12 @@
 //  这条分支上还没有放开关的地方（冥想盆的设置页在另一条分支，纸上不放控件，决策 20）；
 //  合入时把那一页的 Toggle 绑到 `isEnabled` / `setEnabled(_:)` 即可（决策 100 的合入待办）。
 //
-//  他的笔声怎么和笔画对齐：整段回应一次渲染成一条音轨（`PenScratch.track`，和 `HapticScore`、
-//  `StrokeReplayTimeline` 用同一种时钟累加），渲染要时间，所以渲染完再按「他现在写到第几秒」
-//  从那一帧接上播。你落笔打断他时 `playback` 变成 `.frozen`，`DiaryPageView` 调 `stopReplyScratch()`。
+//  他的笔声怎么和笔画对齐：音轨由回应的笔画算出来（`PenScratch.track`，和 `HapticScore`、
+//  `StrokeReplayTimeline` 用同一种时钟累加）。整条一次算完才开播的话，算的那段时间里写下的头几笔是哑的
+//  （Debug 构建里尤其明显），所以分段算：段只在两笔之间切（`PenScratch.segmentEnds`），
+//  第一段算好就开播，后面每段在前一段播着时算好、排在它后面无缝接上；
+//  哪一段算好时已经晚了，就按「他现在写到第几秒」丢掉过去的那几帧再接（`PenScratch.remainder`）。
+//  你落笔打断他时 `playback` 变成 `.frozen`，`DiaryPageView` 调 `stopReplyScratch()`。
 //
 
 import AVFoundation
@@ -288,43 +291,60 @@ final class DiarySound {
     private func scheduleCurrentReply() {
         guard let reply = currentReply, ensureEngineRunning() else { return }
         let generation = replyGeneration
+        let sampleRate = SoundFeel.sampleRate
         replyRender = Task {
-            let samples = await Task.detached(priority: .userInitiated) {
-                PenScratch.track(
-                    for: reply.sequence,
-                    configuration: SoundFeel.penScratch,
-                    sampleRate: SoundFeel.sampleRate,
-                    seed: reply.seed
+            var from = max(0, (ContinuousClock.now - reply.since).inSeconds)
+            var started = false
+            let ends = PenScratch.segmentEnds(
+                for: reply.sequence,
+                from: from,
+                minimumSeconds: SoundFeel.Mix.replyRenderSegmentSeconds
+            )
+            for end in ends {
+                let segmentStart = from
+                from = end
+                let samples = await Task.detached(priority: .userInitiated) {
+                    PenScratch.track(
+                        for: reply.sequence,
+                        startingAt: segmentStart,
+                        until: end,
+                        configuration: SoundFeel.penScratch,
+                        sampleRate: sampleRate,
+                        seed: reply.seed
+                    )
+                }.value
+                // 取消外层 Task 不会停下 detached 的渲染，只能算完以后看一眼。`cancelFades()`（打断、换输出设备）
+                // 取消了这次但不换代号，`resume()` 紧接着会重新排一份；不看这一眼，旧的这份也会排上，同一段笔声重启两次。
+                guard !Task.isCancelled, generation == replyGeneration, let graph, ensureEngineRunning() else { return }
+                // 渲染花了时间：按他现在写到第几秒对齐。没晚就原样排在上一段后面；晚了就丢掉过去的那几帧。
+                let rest = PenScratch.remainder(
+                    of: samples,
+                    renderedFrom: segmentStart,
+                    at: (ContinuousClock.now - reply.since).inSeconds,
+                    sampleRate: sampleRate,
+                    edgeFadeSeconds: SoundFeel.edgeFadeSeconds
                 )
-            }.value
-            // 取消外层 Task 不会停下 detached 的渲染，只能算完以后看一眼。`cancelFades()`（打断、换输出设备）
-            // 取消了这次但不换代号，`resume()` 紧接着会重新排一份；不看这一眼，旧的这份也会排上，同一段笔声重启两次。
-            guard !Task.isCancelled, generation == replyGeneration, let graph, ensureEngineRunning() else { return }
-            // 渲染花了时间：重新算他现在写到第几秒，从那一帧接上，声音才和笔画对得上。
-            let elapsed = max(0, (ContinuousClock.now - reply.since).inSeconds)
-            let first = Int((elapsed * SoundFeel.sampleRate).rounded(.up))
-            guard first < samples.count else { return }
-            var rest = Array(samples[first...])
-            // 从一笔的半中间接上时开头会咔哒一下：和每个音效一样，首尾各淡 `edgeFadeSeconds`。
-            if first > 0 {
-                SoundSynthesis.fadeEdges(
-                    &rest,
-                    fadeCount: SoundSynthesis.sampleCount(seconds: SoundFeel.edgeFadeSeconds, sampleRate: SoundFeel.sampleRate)
-                )
+                guard let buffer = SoundBank.buffer(from: rest) else { continue }
+                if started {
+                    queueReply(buffer, on: graph)
+                } else {
+                    playReply(buffer, on: graph)
+                    started = true
+                }
             }
-            guard let buffer = SoundBank.buffer(from: rest) else { return }
-            playReply(buffer, on: graph)
         }
     }
-
-    /// 同步地排上并开播（放在 Task 外面：Task 里的 `scheduleBuffer` 会被解析成「等它播完」的异步版本）。
+    /// 第一段：从头排上并开播（放在 Task 外面：Task 里的 `scheduleBuffer` 会被解析成「等它播完」的异步版本）。
     private func playReply(_ buffer: AVAudioPCMBuffer, on graph: Graph) {
         graph.reply.stop()
         graph.reply.volume = Float(SoundSynthesis.gain(fromDecibels: SoundFeel.Mix.replyScratchGainDb))
-        graph.reply.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
+        queueReply(buffer, on: graph)
         graph.reply.play()
     }
-
+    /// 后面的段：排在已经排上的后面，播完上一段紧接着播，中间没有缝。同样放在 Task 外面（理由同上）。
+    private func queueReply(_ buffer: AVAudioPCMBuffer, on graph: Graph) {
+        graph.reply.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
+    }
     // MARK: 你的笔声
     private func startPenLoop() {
         guard let graph, !penTextures.isEmpty, penTextures.count == penBuffers.count, ensureEngineRunning() else { return }

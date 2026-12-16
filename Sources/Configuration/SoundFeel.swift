@@ -68,6 +68,9 @@ nonisolated enum SoundFeel {
     )
 
     /// 打开本子：皮面书脊一声短短的吱呀（窄带、颤得厉害），翻开时带起的一阵风，封面摊平的一下闷响。
+    /// 外屏滑开时这一声在封面**开始**自己转完剩下那段时起（`BookCoverView.onOpenMotionStarted`），
+    /// 所以闷响直接排在 `CoverLook.Motion.finishOpenDuration` 秒：和封面落定、那声重触感是同一刻，同一件事只有一个数。
+    /// 掀开手机（`CoverState.opensBook`）没有封面动画，吱呀和风声就是掀开的那一下，闷响在它之后。
     static let bookOpen = SoundRecipe(
         layers: [
             .noiseBand(.init(
@@ -82,7 +85,7 @@ nonisolated enum SoundFeel {
                 gainDb: -10
             )),
             .thump(.init(
-                offsetSeconds: 0.45, startHz: 90, endHz: 60, decaySeconds: 0.22,
+                offsetSeconds: CoverLook.Motion.finishOpenDuration, startHz: 90, endHz: 60, decaySeconds: 0.22,
                 noiseLowpassHz: 250, noiseMix: 0.3, gainDb: 0
             )),
         ],
@@ -91,15 +94,17 @@ nonisolated enum SoundFeel {
     )
 
     /// 合上本子：合拢前挤出的一小口气，然后是沉沉的一下。
+    /// 这一声在合回来的动画**开始**时起（`BookCoverView.onCloseMotionStarted`），闷响排在 `CoverLook.Motion.closeDuration` 秒，
+    /// 和封面落定、那声重触感同一刻；那口气提前 `bookClosePuffLeadSeconds` 秒出来。开头那段是静音（封面在落、还没合拢）。
     static let bookClose = SoundRecipe(
         layers: [
             .noiseBand(.init(
-                offsetSeconds: 0, durationSeconds: 0.2, attackSeconds: 0.08, releaseSeconds: 0.1,
+                offsetSeconds: CoverLook.Motion.closeDuration - bookClosePuffLeadSeconds, durationSeconds: 0.2, attackSeconds: 0.08, releaseSeconds: 0.1,
                 startHz: 300, endHz: 800, q: 0.7,
                 gainDb: -12
             )),
             .thump(.init(
-                offsetSeconds: 0.15, startHz: 75, endHz: 48, decaySeconds: 0.3,
+                offsetSeconds: CoverLook.Motion.closeDuration, startHz: 75, endHz: 48, decaySeconds: 0.3,
                 noiseLowpassHz: 200, noiseMix: 0.4, gainDb: 0
             )),
         ],
@@ -107,6 +112,9 @@ nonisolated enum SoundFeel {
         edgeFadeSeconds: edgeFadeSeconds
     )
 
+    /// 合上时那口气比闷响早多少（秒）。0.15 秒：封面最后那一小段（easeIn 末尾最快）挤出空气，紧接着合拢。
+    /// 未经真机验证：听着像两件分开的事就缩短，听不出那口气就加长。
+    static let bookClosePuffLeadSeconds: Double = 0.15
     /// 冥想盆打开：一股往上旋的水声（300 Hz → 2.4 kHz，每秒打 6 个旋），中途浮起几点银光（E6、A6、D7）。
     /// 合并 Pensieve 分支时要和 `PensieveLook` 的打开时长对齐。
     static let pensieveOpen = SoundRecipe(
@@ -127,7 +135,8 @@ nonisolated enum SoundFeel {
     )
 
     /// 冥想盆合上：漩涡往下沉（2.4 kHz → 250 Hz），最后水面「噗」的一下。
-    /// Pensieve 分支里的吸入动画是 0.9 秒，这里的「噗」放在 0.95 秒，合并时按 `PensieveLook.closeDuration` 再对一次。
+    /// Pensieve 分支里合上（吸入）的动画是 `PensieveLook.closeDuration` = 0.7 秒（0.9 秒是 `openDuration`，打开用的）。
+    /// 这里的「噗」现在放在 0.95 秒，晚了 0.25 秒：合并时把它的 offset 改成引用 `PensieveLook.closeDuration`，漩涡时长跟着对。
     static let pensieveClose = SoundRecipe(
         layers: [
             .noiseBand(.init(
@@ -166,6 +175,10 @@ nonisolated enum SoundFeel {
     // MARK: 背景乐
 
     /// 「隐约的 BGM」：D 小调色彩的低音持续音（D2、A2、D3、F3），房间底噪，偶尔远处一声铃（D5、F5、A5、C6）。
+    /// 持续音上面再叠两个高一些的分音（D4、A4）：手机外放大约 200–300 Hz 以下几乎放不出来，
+    /// 只有 D2–F3 的话外放时持续音会整个消失、只剩每 32 秒三声铃。D4、A4 是同一个和弦往上的八度 / 五度，
+    /// 戴耳机时只是让持续音亮一点，外放时它们就是听得见的那部分。外放下限是手机扬声器的一般量级，
+    /// **Duo 的扬声器没有量过**：外放听不到持续音就把这两个往上抬，耳机里嫌亮就压低它们的 dB。
     /// 32 秒一循环：够长，听不出在重复；起伏周期取 32 秒的整数分之一，循环里正好走完整数次。
     /// 铃的分音比例 1 : 2.76 : 5.4 取自理想自由端金属棒的前几个振动模态（非谐和，所以听起来是「铃」不是「琴」）。
     static let ambient = AmbientLoopRecipe(
@@ -175,6 +188,8 @@ nonisolated enum SoundFeel {
             .init(frequencyHz: 110, gainDb: -4, swellPeriodSeconds: 10.67),
             .init(frequencyHz: 146.83, gainDb: -8, swellPeriodSeconds: 8),
             .init(frequencyHz: 174.61, gainDb: -12, swellPeriodSeconds: 32),
+            .init(frequencyHz: 293.66, gainDb: -10, swellPeriodSeconds: 6.4),
+            .init(frequencyHz: 440, gainDb: -14, swellPeriodSeconds: 5.33),
         ],
         detuneCents: 3,
         roomNoiseLowpassHz: 400,
@@ -250,6 +265,11 @@ nonisolated enum SoundFeel {
         /// 一次性音效每次播放的随机音高（±音分）和增益（±dB）：同一声翻页每次略有不同，不像录好的一段在重放。
         static let oneShotPitchJitterCents: Double = 60
         static let oneShotGainJitterDb: Double = 1.5
+        /// 他的笔声分段渲染，每段至少多长（秒）。整段回应一次渲染完再播，开头那几笔在渲染的时间里是哑的
+        /// （Debug 构建里 15–20 秒的回应要算约 1 秒，估算值，没量过）；分段后第一段很快算好就开播，
+        /// 后面每段在前一段播着的时候算。段的边界只落在两笔之间（`PenScratch.segmentEnds`），接缝处不会有缺口。
+        /// 2 秒：远大于一段的渲染时间（Debug 约 0.1 秒），又短到开头几乎不等。未经真机验证：真机 Debug 开头仍哑就再缩短。
+        static let replyRenderSegmentSeconds: Double = 2
         /// 一次性音效最多几个同时响（轮流使用的声部数）：连续翻几页时前一声不被掐断。
         static let effectVoices = 4
     }

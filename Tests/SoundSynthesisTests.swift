@@ -5,6 +5,8 @@
 //  这些测试守什么：
 //  · 每个真实配置（`SoundFeel`）里的音效都能渲染出有限、不削波、峰值正好落在配方要求的位置，
 //    而且第一个和最后一个采样都是 0——端点不咔哒；
+//  · 翻开 / 合上本子的闷响正好排在封面动画的时长上（声音在动画开头起，闷响和落定的触感同一刻），
+//    合上时那口气在闷响之前；时长只引用 `CoverLook.Motion`，不另存一份；
 //  · 同一个种子永远同样的声音（可复现），不同种子不同（每次播放略有变化）；
 //  · 背景循环长度精确、首尾接缝处的跳变不大于循环内部任何相邻两个采样之差——也就是接缝听不出来；
 //  · 量化后的频率在循环里正好走完整数个周期。
@@ -35,6 +37,19 @@ nonisolated final class SoundSynthesisTests: XCTestCase {
         }
     }
 
+    func testCoverSoundsThumpWhenTheCoverLands() {
+        func thumps(_ recipe: SoundRecipe) -> [Double] {
+            recipe.layers.compactMap { layer in
+                if case .thump(let thump) = layer { thump.offsetSeconds } else { nil }
+            }
+        }
+        XCTAssertEqual(thumps(SoundFeel.bookOpen), [CoverLook.Motion.finishOpenDuration], "翻开的闷响要落在封面转完的那一刻")
+        XCTAssertEqual(thumps(SoundFeel.bookClose), [CoverLook.Motion.closeDuration], "合上的闷响要落在封面合拢的那一刻")
+        for layer in SoundFeel.bookClose.layers {
+            XCTAssertLessThanOrEqual(layer.offsetSeconds, CoverLook.Motion.closeDuration, "合上时没有哪一层晚于闷响才起")
+            XCTAssertGreaterThanOrEqual(layer.offsetSeconds, 0)
+        }
+    }
     func testSameSeedRepeatsAndDifferentSeedVaries() {
         for cue in SoundCue.allCases {
             let recipe = SoundFeel.recipe(for: cue)

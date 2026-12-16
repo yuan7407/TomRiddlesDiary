@@ -4,7 +4,8 @@
 //
 //  文件职责：写字的声音。三件东西：
 //  · `PenScratch.texture`：一小段可无缝循环的笔尖擦纸声，给你自己写字时用（播放层按笔速调它的音量）；
-//  · `PenScratch.track`：他回应时的整条笔声，直接从回应的 `StrokeSequence` 算出来；
+//  · `PenScratch.track`：他回应时的整条笔声，直接从回应的 `StrokeSequence` 算出来
+//    （可以分段算：`segmentEnds` 只在两笔之间切，`remainder` 把晚到的一段对齐到他现在写到的地方）；
 //  · `PenScratchFollower`：把你笔尖的移动换成「此刻这层擦纸声该多响」。
 //
 //  为什么他的笔声要整条按笔画算，而不是放一段循环再开关：
@@ -77,21 +78,25 @@ nonisolated enum PenScratch {
 
     /// 他这段回应的整条笔声。
     ///
-    /// - Parameter startingAt: 从第几秒开始要（回应写到一半时才开始出声，比如刚从后台回来）。
-    ///   这之前已经写完的笔不出现；正在写的那一笔只保留剩下的部分，时间从 0 重新算。
-    /// - Returns: 长度 ⌈(totalDuration − offset) × sampleRate⌉ 的单声道采样；offset 已过结尾时为空。
+    /// - Parameters:
+    ///   - startingAt: 从第几秒开始要（回应写到一半时才开始出声，比如刚从后台回来）。
+    ///     这之前已经写完的笔不出现；正在写的那一笔只保留剩下的部分，时间从 0 重新算。
+    ///   - until: 要到第几秒为止（分段渲染用，见 `segmentEnds`）。默认到结尾。
+    ///     这之后才落下的笔不出现；只该在两笔之间截断——截在一笔中间，那一笔的尾巴会被当成收笔淡掉。
+    /// - Returns: 长度 ⌈(min(totalDuration, until) − offset) × sampleRate⌉ 的单声道采样；offset 已过终点时为空。
     ///
-    /// 每一笔的随机偏移（音高、增益、噪声）只由种子和它是第几笔决定，与 `offset` 无关：
-    /// 从半中间接上时，后面的笔听起来和从头播放时一样。
+    /// 每一笔的随机偏移（音高、增益、噪声）只由种子和它是第几笔决定，与 `offset`、`until` 无关：
+    /// 从半中间接上、或者分段渲染再接起来，后面的笔听起来和从头整条播放时一样。
     static func track(
         for sequence: StrokeSequence,
         startingAt offset: TimeInterval = 0,
+        until limit: TimeInterval = .infinity,
         configuration: PenScratchConfiguration,
         sampleRate: Double,
         seed: UInt64
     ) -> [Float] {
         let offset = max(0, offset)
-        let count = SoundSynthesis.sampleCount(seconds: sequence.totalDuration - offset, sampleRate: sampleRate)
+        let count = SoundSynthesis.sampleCount(seconds: min(sequence.totalDuration, limit) - offset, sampleRate: sampleRate)
         guard count > 0 else { return [] }
         var output = [Float](repeating: 0, count: count)
         var master = SeededRandomNumberGenerator(seed: seed)
@@ -120,7 +125,7 @@ nonisolated enum PenScratch {
             let range = configuration.pressureGainDb
             let pressureDb = range.lowerBound + (range.upperBound - range.lowerBound) * weight
 
-            if start >= offset, tapCount > 0 {
+            if start >= offset, start < limit, tapCount > 0 {
                 let first = index(at: start)
                 let tap = SoundSynthesis.whiteNoise(count: tapCount, using: &generator)
                 let gain = SoundSynthesis.gain(fromDecibels: configuration.peakDb + pressureDb + configuration.tapGainDb)
@@ -170,6 +175,51 @@ nonisolated enum PenScratch {
         return output
     }
 
+    /// 把「从 `offset` 秒到结尾」切成几段渲染时，每段的终点（秒；最后一个就是结尾）。
+    ///
+    /// 为什么分段：整条回应一次算完才能开播，算的那段时间里他已经写了几笔，那几笔就哑了。
+    /// 分段后第一段很快算好，后面的段在前一段播着的时候算。
+    /// 段只在一笔写完的时刻切（和 `track` 同一种时钟累加），所以没有哪一笔被切成两半，接缝落在笔间停顿里、听不出来。
+    /// 每段至少 `minimumSeconds`；一笔本身比它长时，这一段就到那一笔写完为止。
+    static func segmentEnds(
+        for sequence: StrokeSequence,
+        from offset: TimeInterval,
+        minimumSeconds: TimeInterval
+    ) -> [TimeInterval] {
+        let total = sequence.totalDuration
+        let offset = max(0, offset)
+        guard offset < total else { return [] }
+        var ends: [TimeInterval] = []
+        var segmentStart = offset
+        var clock: TimeInterval = 0
+        for stroke in sequence.strokes {
+            clock += stroke.totalDuration
+            guard clock > offset, clock < total, clock - segmentStart >= minimumSeconds else { continue }
+            ends.append(clock)
+            segmentStart = clock
+        }
+        ends.append(total)
+        return ends
+    }
+    /// 一段从 `renderedFrom` 秒开始渲染好的笔声，在第 `elapsed` 秒才排上播放时该播的部分。
+    ///
+    /// 还没到这段的起点（`elapsed ≤ renderedFrom`）就整段原样返回：排在前一段后面，无缝接上。
+    /// 已经过了起点，就丢掉已经过去的那几帧（向上取整，播出来的声音不早于画面），
+    /// 并在首尾各淡 `edgeFadeSeconds`——从一笔的半中间接上时开头不咔哒。整段都过去了返回空。
+    static func remainder(
+        of samples: [Float],
+        renderedFrom start: TimeInterval,
+        at elapsed: TimeInterval,
+        sampleRate: Double,
+        edgeFadeSeconds: Double
+    ) -> [Float] {
+        let skip = Int(((elapsed - start) * sampleRate).rounded(.up))
+        guard skip > 0 else { return samples }
+        guard skip < samples.count else { return [] }
+        var rest = Array(samples[skip...])
+        SoundSynthesis.fadeEdges(&rest, fadeCount: SoundSynthesis.sampleCount(seconds: edgeFadeSeconds, sampleRate: sampleRate))
+        return rest
+    }
     /// 擦纸声的原料：白噪声 → 带通 → 高通 → 纸纤维颗粒，峰值归一到 1。
     private static func scratchNoise(
         count: Int,

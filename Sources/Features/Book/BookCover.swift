@@ -81,7 +81,12 @@ nonisolated struct CoverState: Equatable, Sendable {
 struct BookCoverView: View {
     /// 出现时要不要先演一遍合回来（见 `CoverState.closesWithMotion`）。
     let closesWithMotion: Bool
+    /// 松手后（或无障碍「翻开」）封面开始自己转完剩下那段的一刻。翻开的声音从这里起：
+    /// 配方里的吱呀和风声是封面在动时的声音，闷响排在 `finishOpenDuration` 秒后，正好和落定的触感同时（决策 100）。
+    let onOpenMotionStarted: () -> Void
     let onOpened: () -> Void
+    /// 合回来那一遍开始演的一刻。合上的声音从这里起，闷响排在 `closeDuration` 秒后，和落定的触感同时。
+    let onCloseMotionStarted: () -> Void
     let onCloseMotionPlayed: () -> Void
 
     /// 0 = 合着，1 = 完全翻开。
@@ -134,6 +139,7 @@ struct BookCoverView: View {
     }
 
     private func finishOpening() {
+        onOpenMotionStarted()
         withAnimation(.easeOut(duration: CoverLook.Motion.finishOpenDuration)) {
             progress = 1
         } completion: {
@@ -147,6 +153,7 @@ struct BookCoverView: View {
         if closesWithMotion {
             // 合回来：从翻开的样子落回去，落定时闷闷的一下。
             progress = 1
+            onCloseMotionStarted()
             withAnimation(.easeIn(duration: m.closeDuration)) { progress = 0 } completion: {
                 thumps += 1
                 onCloseMotionPlayed()
