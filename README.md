@@ -250,7 +250,7 @@ App 里的声音**全部由本项目的代码在运行时程序化合成**（滤
 | 编号 | 内容 |
 |---|---|
 | L1（bundle ID） | ✅ `com.yuan7407.tomriddlesdiary`（测试 target 加 `.tests`）。在开发者后台注册时若被占用再换；改了之后手机上原来的开发版会变成另一个 App，旧记忆不会迁过来 |
-| L2（图标） | ✅ 2026-12-16 改：外屏同款皮面 + 右侧两只黄铜护角 + 黑皮烫金名牌（IM Fell English SC，OFL 1.1），1024×1024 不透明 PNG（单张 PNG 在 Xcode 27.3 仍受支持）。在用「TOM'S DIARY」（`AppIcon`）；备选「TOM RIDDLE'S DIARY」在 `AppIcon-TomRiddlesDiary`，换用只改 `ASSETCATALOG_COMPILER_APPICON_NAME`。原先烫金「？」的方案用户否了 |
+| L2（图标） | ✅ 2026-12-17 改（v2，用户选「④a 旧金纸」）：不再画书封面，改成 TOM'S DIARY 字标 + 墨滴撇号，背景是做旧金纸（暖色渐变、斑驳纸纹、暗角）加四角淡星光。`AppIcon.appiconset` 里三张 1024×1024 不透明方图（不切圆角）：浅色 `AppIcon.png`、深色 `AppIcon-Dark.png`（深棕黑纸 + 金色渐变字）、着色 `AppIcon-Tinted.png`（灰度，系统上色）；透明 / 玻璃外观由系统从这几张推出，没做 Icon Composer 的 `.icon`。字体 Cinzel Decorative Black（Natanael Gama，SIL OFL 1.1，已转曲，包里不含字体文件）；纸纹、星光是代码生成的，没有第三方素材。源图层与生成脚本在本机 `.agents/tasks/icon-v2/`（不进库）。旧的皮面图标与备选 `AppIcon-TomRiddlesDiary` 已删 |
 | L3（显示名） | ✅ Tom Riddle's Diary；简体中文系统下「汤姆·里德尔的日记」（`InfoPlist.xcstrings`） |
 | L4（同意界面） | ✅ 「？」手写同意书，画勾才读，勾按形状本地识别，同意存进加密记忆、可撤回（入口在冥想盆）；同意前一个请求都不发 |
 | L5（隐私政策） | ✅ 已起草 `docs/privacy-policy.md` / `.en.md`，逐条对照代码。托管网址、DeepSeek 隐私政策链接、联系方式待定 |
