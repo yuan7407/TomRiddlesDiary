@@ -47,6 +47,8 @@
 //  · 它和字是同一个笔画序列：被落笔打断、沉进旧页、进占用图、画一遍就停，全部自动和字一致，不另起一层重播。
 //  · 不复用开场那道线的 `then:` / `extraStrokesGlyph`：它们已随那道线删掉（见上一段），这里用自己的参数与常量。
 //  找不到地方就不画（DEBUG 打一行），回应照写——这不是失败。旧排法 `compose(_:glyphSize:…)` 与翻页路径不带小画。
+//  2026-12-17：`ComposedReply.vignetteStartsAt` 带出小画第一笔落墨的时刻（相对回应起播），小画的铃音按它响。
+//  原先铃音在回应开写时就响，而小画是最后几笔，要等整段字写完才出现（冥想盆后续审阅）。
 //
 
 import Foundation
@@ -68,6 +70,9 @@ nonisolated struct ComposedReply: Equatable, Sendable {
 
     /// 回应边上的小画画在哪（V3）。nil = 这一段没有小画（没要、或者旁边放不下）。
     var vignetteRegion: PageRegion? = nil
+    /// 小画第一笔落墨的时刻：从这段回应起播算起的秒数（`StrokeReplayTimeline.startTime`，含节奏的停顿）。
+    /// nil = 没有小画。小画的铃音按它排（`DiarySound.playReplyScratch`）。
+    var vignetteStartsAt: TimeInterval? = nil
 }
 
 nonisolated struct ReplyComposer: Sendable {
@@ -396,11 +401,18 @@ nonisolated struct ReplyComposer: Sendable {
             )
         } ?? shaped
 
+        // 小画是序列的最后 `vignette.count` 笔，第一笔的下标从末尾倒数。手绘化只会丢掉空折线（一个点也没有的笔），
+        // 小画的笔都有点，所以这个下标就是它的第一笔；万一对不上（下标越界）就不报时刻，铃音不响，不猜一个时间。
+        let vignetteFirstStroke = paced.strokes.count - vignette.count
+        let vignetteStartsAt = !vignette.isEmpty && paced.strokes.indices.contains(vignetteFirstStroke)
+            ? StrokeReplayTimeline(sequence: paced).startTime(forStrokeAt: vignetteFirstStroke)
+            : nil
         return ComposedReply(
             sequence: paced,
             placement: placement,
             uncoveredCharacters: laidOut.uncoveredCharacters,
-            vignetteRegion: vignette.isEmpty ? nil : vignetteRegion
+            vignetteRegion: vignette.isEmpty ? nil : vignetteRegion,
+            vignetteStartsAt: vignetteStartsAt
         )
     }
 

@@ -26,6 +26,11 @@
 //  哪一段算好时已经晚了，就按「他现在写到第几秒」丢掉过去的那几帧再接（`PenScratch.remainder`）。
 //  你落笔打断他时 `playback` 变成 `.frozen`，`DiaryPageView` 调 `stopReplyScratch()`。
 //
+//  小画的铃音（2026-12-17 改）：跟着他这段回应排，在小画第一笔落墨那一刻响（`playReplyScratch` 的 `vignetteStartsAt`）。
+//  原先在回应开写时就响，可小画是这段的最后几笔，铃音比画早了整段字的时间；你中途落笔打断，铃音也已经为一幅
+//  不会出现的画响过了（冥想盆后续审阅）。现在换一段、停笔（打断、写完、沉下去）都会取消还没响的铃音。
+//  冥想盆开着时回应先攒着、关上才开写（2026-12-16 用户选 B，`DiaryPageModel.pensieveClosed`），铃音也就跟着关上之后的起播时刻走。
+//
 
 import AVFoundation
 import Foundation
@@ -61,6 +66,8 @@ final class DiarySound {
     @ObservationIgnored private var replyGeneration = 0
     @ObservationIgnored private var replyRender: Task<Void, Never>?
     @ObservationIgnored private var replyStop: Task<Void, Never>?
+    /// 等着在小画第一笔那一刻响的铃音。换一段回应或停笔时取消。
+    @ObservationIgnored private var vignetteChime: Task<Void, Never>?
     @ObservationIgnored private var follower = PenScratchFollower(configuration: SoundFeel.penFollower)
     /// 笔最后一次报上来的位置和时刻；抬笔后为 nil。
     @ObservationIgnored private var lastPen: (point: Point2D, time: ContinuousClock.Instant)?
@@ -138,19 +145,23 @@ final class DiarySound {
 
     // MARK: 他写字
     /// 他开始逐笔写这段回应（`since` 是他落下第一笔的时刻）。再次调用会换成新的一段。
-    func playReplyScratch(_ sequence: StrokeSequence, since: ContinuousClock.Instant) {
+    /// - Parameter vignetteStartsAt: 这段里小画第一笔落墨的时刻（相对 `since` 的秒数）。给了就在那一刻响小画的铃音；nil = 没有小画。
+    func playReplyScratch(_ sequence: StrokeSequence, since: ContinuousClock.Instant, vignetteStartsAt: TimeInterval? = nil) {
         replyGeneration &+= 1
         replyRender?.cancel()
         replyStop?.cancel()
         graph?.reply.stop()
         currentReply = (sequence, since, random.next())
         scheduleCurrentReply()
+        scheduleVignetteChime(at: vignetteStartsAt.map { since + .seconds($0) })
     }
 
-    /// 他停笔了（被你打断、写完、沉进纸里）：很短地收掉，不咔哒。
+    /// 他停笔了（被你打断、写完、沉进纸里）：很短地收掉，不咔哒。还没响的小画铃音一起取消。
     func stopReplyScratch() {
         replyGeneration &+= 1
         currentReply = nil
+        vignetteChime?.cancel()
+        vignetteChime = nil
         replyRender?.cancel()
         guard let graph, graph.reply.isPlaying else { return }
         replyStop?.cancel()
@@ -283,6 +294,19 @@ final class DiarySound {
             ambientFade = Task {
                 if await ramp(graph.ambient, to: 0, over: SoundFeel.Mix.ambientFadeOutSeconds) { graph.ambient.stop() }
             }
+        }
+    }
+
+    // MARK: 小画的铃音
+    /// 在 `moment` 那一刻响一次小画的铃音；nil 只取消上一段还没响的。
+    /// 睡到那一刻用单调时钟（和 `ReplayPlayback` 同一种），已经过了就立刻响。那时声音关着或在后台，`play` 自己不出声。
+    private func scheduleVignetteChime(at moment: ContinuousClock.Instant?) {
+        vignetteChime?.cancel()
+        vignetteChime = nil
+        guard let moment else { return }
+        vignetteChime = Task { [weak self] in
+            do { try await Task.sleep(until: moment, clock: .continuous) } catch { return }
+            self?.play(.vignette)
         }
     }
 

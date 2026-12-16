@@ -63,8 +63,8 @@ DeepSeek 隐私政策：（链接待核）
 
 本政策如有变更，会更新本页并修改生效日期。
 
-联系方式：（待用户提供）
+联系方式：[yuan7407@gmail.com](mailto:yuan7407@gmail.com)，或见[支持页](https://tomriddlesdiary.yuan7407.workers.dev/support?lang=zh)。
 
 ---
 
-本政策的托管网址见源代码 `Sources/Configuration/ConsentSettings.swift` 中的 `privacyPolicyURL`（待替换为正式网址）。
+本政策的网址：[https://tomriddlesdiary.yuan7407.workers.dev/privacy](https://tomriddlesdiary.yuan7407.workers.dev/privacy?lang=zh)（英文版加 `?lang=en`）。

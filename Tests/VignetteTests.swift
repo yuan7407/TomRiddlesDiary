@@ -1,7 +1,7 @@
 //
 //  VignetteTests.swift
 //  测试目标：回应边上的小画（计划 V1–V3，2026-12-15，决策 99）——标签解析、门控（危机轮次、清单外、限频）、
-//  标签不上纸、清单数据、system prompt、装配（笔数对账、方框在栏内不压字、放不下就不画）、页面模型整条链。
+//  标签不上纸、清单数据、system prompt、装配（笔数对账、方框在栏内不压字、放不下就不画、小画铃音的时刻）、页面模型整条链。
 //
 //  为什么这样测：小画的触发规则是用户定的硬约束（话题对上才出、危机轮次一律不出、不要每次都出），每一条都能机器守；
 //  「画得像不像」只能眼看，交给 `VignettePreviewTests` 渲染成 PNG。
@@ -141,6 +141,15 @@ nonisolated final class VignetteTests: XCTestCase {
         // 小画那几笔确实落在方框里（手抖会出框一点点，按间隙放宽）。
         let vignetteInk = try XCTUnwrap(PageRegion.covering(Array(drawn.sequence.polylines.suffix((try rain()).strokes.count))))
         XCTAssertTrue(vignetteInk.isContained(in: region.expanded(by: region.width * 0.1)))
+        // 小画铃音的时刻（2026-12-17）：就在小画第一笔落墨那一刻——之前字全写完、小画一笔没出，之后小画开始长。
+        XCTAssertNil(plain.vignetteStartsAt)
+        let startsAt = try XCTUnwrap(drawn.vignetteStartsAt)
+        let timeline = StrokeReplayTimeline(sequence: drawn.sequence)
+        let textStrokes = plain.sequence.strokes.count
+        let justBefore = timeline.frame(at: startsAt - 0.001).progressByStroke
+        XCTAssertTrue(justBefore[..<textStrokes].allSatisfy { $0 == 1 }, "小画铃音响时字还没写完")
+        XCTAssertTrue(justBefore[textStrokes...].allSatisfy { $0 == 0 }, "小画铃音响之前小画已经出墨")
+        XCTAssertGreaterThan(timeline.frame(at: startsAt + 0.01).progressByStroke[textStrokes], 0)
     }
 
     /// 方框避开页面上别的墨：把第一次的方框涂满，再排一次，方框换了地方，且不和那片墨、自己的字相交。
@@ -225,6 +234,7 @@ nonisolated final class VignetteTests: XCTestCase {
         let vignette = try XCTUnwrap(model.vignette, "模型选了雨，纸上却没画")
         XCTAssertEqual(vignette.label, "雨")
         let reply = try XCTUnwrap(model.reply)
+        XCTAssertNotNil(reply.vignetteStartsAt, "正在写的那段没带小画的时刻，铃音不会响")
         var map = PageInkMap(page: PageModelFixtures.pageArea, resolution: PageInkMap.Resolution(
             glyphHeight: HandwritingFeel.referenceGlyphHeightInPoints, lineSpacingRatio: PageAppearance.lineSpacingRatio
         ))

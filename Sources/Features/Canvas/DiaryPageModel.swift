@@ -192,6 +192,9 @@ nonisolated struct VignetteOnPage: Equatable, Sendable {
 nonisolated struct ReplyOnPage: Equatable, Sendable {
     let sequence: StrokeSequence
     var playback: ReplayPlayback
+    /// 这段回应里小画第一笔落墨的时刻（相对起播的秒数，`ComposedReply.vignetteStartsAt`）。nil = 没有小画。
+    /// 只给正在写的那段用：小画的铃音按它排。定格、打断后的副本不带它，那时铃音已经取消。
+    var vignetteStartsAt: TimeInterval? = nil
 
     /// 此刻纸上真的有墨的地方。给占用图用（计划 E9b）。
     var drawnPolylines: [Polyline] {
@@ -522,11 +525,12 @@ final class DiaryPageModel {
     /// 正式调用方将是 Oracle 接入后的回应流程（计划 E6）。在那之前只有 Xcode 预览
     /// 会调它——那是 E3d 打断规则唯一能真正跑起来的地方。
     /// 刻意不在这里造任何示例内容：假回应留在运行界面里会让 App 看起来会回应而实际不会。
-    func beginReply(_ sequence: StrokeSequence) {
+    /// - Parameter vignetteStartsAt: 小画第一笔在这段里的时刻（秒）。nil = 没有小画。
+    func beginReply(_ sequence: StrokeSequence, vignetteStartsAt: TimeInterval? = nil) {
         // 上一段先定格留在页上，再开始新的。漏掉这一步的后果实测过：
         // 第二段一开始写，第一段就从纸上消失了。
         settleCurrentReply()
-        reply = ReplyOnPage(sequence: sequence, playback: .playing(since: .now))
+        reply = ReplyOnPage(sequence: sequence, playback: .playing(since: .now), vignetteStartsAt: vignetteStartsAt)
     }
 
     /// 把当前这段回应定格，留在页上。
@@ -1229,7 +1233,7 @@ final class DiaryPageModel {
             replyRound &+= 1
             uncoveredCharacters = composed.uncoveredCharacters
             noteVignette(vignetteLabel, in: composed)
-            beginReply(composed.sequence)
+            beginReply(composed.sequence, vignetteStartsAt: composed.vignetteStartsAt)
             setPhase(.replying)
 
             #if DEBUG

@@ -51,7 +51,7 @@ Sources/                  App 源码
   Resources/Fonts/         印刷体（思源宋体子集）+ 名牌字体（IM Fell 子集），各附 OFL 授权
 Tests/                    XCTest（与 Sources 同级，不打进 App）
 C1-response-quality-set.md 模型评测集（11 段样张 + 参考答案 + 各家实测）。是**数据不是文档**
-docs/                     隐私政策（privacy-policy.md 中文、privacy-policy.en.md 英文；托管在 https://tomriddlesdiary.yuan7407.workers.dev/privacy ，由 server/ 构建时嵌入）
+docs/                     隐私政策（privacy-policy.md 中文、privacy-policy.en.md 英文；托管在 https://tomriddlesdiary.yuan7407.workers.dev/privacy ）与支持页（support.md、support.en.md；托管在 …/support），都由 server/ 构建时嵌入，`?lang=zh|en` 选语言
 Config/                   Secrets.xcconfig（你的 key，一行，已 gitignore，只挂 Debug）+ Info.plist（Debug 接线）+ Release-Info.plist（Release 只放后端主机名）+ TomRiddlesDiary.entitlements（App Attest，只挂 Release）
 server/                   安全后端（计划 G，TypeScript，零运行时依赖）：Cloudflare Workers 与 Node 20 共用一份代码；不编进 App，说明见 server/README.md
 scripts/                  repo_check.sh（提交前检查）、check_oracle_key.sh（验 key）

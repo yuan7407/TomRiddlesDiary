@@ -55,14 +55,18 @@ nonisolated enum ConsentSettings {
     /// 隐私政策链接前面的字（后面接网址）。
     static let privacyPolicyLabel = String(localized: "隐私政策：", comment: "开场同意书下面，隐私政策网址前面的标签")
 
-    /// 隐私政策网址：系统语言以 zh 开头给中文版，否则给英文版。
+    /// 隐私政策网址：App 界面语言以 zh 开头给中文版，否则给英文版。
     ///
-    /// **待替换为正式网址**：托管由编排方安排，候选 GitHub Pages；仓库是 private，Pages 能否用未核实。
+    /// 托管在海外后端 Worker 的 `/privacy`（2026-12-17 定，原先的 GitHub Pages 占位作废：仓库是 private）。
+    /// 那一页按 `?lang=` 选语言，没带时才看浏览器的 Accept-Language、且非 en 开头一律给中文（`server/src/privacy/page.ts`）。
+    /// 所以这里**总是带上 `?lang=`**：打开它的是 Safari，Safari 的语言不一定等于这个 App 的界面语言
+    /// （系统设置里能给单个 App 换语言），而且日语、法语等系统按浏览器规则会拿到中文版，按本 App 的规则该是英文版。
+    /// 大陆用户以后走已备案域名时（`hosting-decision.md` §6.2）再按地区换主机名。
     /// 两个字面量都是合法网址，强制解包只会在有人把它改坏时崩在开发期。
     static func privacyPolicyURL(preferredLocalization: String? = Bundle.main.preferredLocalizations.first) -> URL {
         if preferredLocalization?.hasPrefix("zh") == true {
-            return URL(string: "https://yuan7407.github.io/TomRiddlesDiary/privacy-policy.html")!
+            return URL(string: "https://tomriddlesdiary.yuan7407.workers.dev/privacy?lang=zh")!
         }
-        return URL(string: "https://yuan7407.github.io/TomRiddlesDiary/privacy-policy.en.html")!
+        return URL(string: "https://tomriddlesdiary.yuan7407.workers.dev/privacy?lang=en")!
     }
 }

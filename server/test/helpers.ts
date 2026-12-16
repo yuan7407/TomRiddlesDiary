@@ -75,6 +75,7 @@ export interface TestAppOptions {
   bypass?: boolean;
   upstream?: () => UpstreamBehavior;
   privacy?: AppDeps["privacy"];
+  support?: AppDeps["support"];
   store?: MemoryStore;
 }
 
@@ -112,6 +113,7 @@ export function testApp(options: TestAppOptions = {}) {
     },
     log: (line) => logs.push(line),
     privacy: options.privacy ?? { zh: null, en: null },
+    support: options.support ?? { zh: null, en: null },
   });
   return { handle, logs, upstream, store, clock, config };
 }

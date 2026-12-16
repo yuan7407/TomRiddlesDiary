@@ -8,6 +8,8 @@
 //  · 最后一页：语言三项、声音开着 / 关着（当前项下面一道墨线）与「删除全部日记」——点它只翻出确认页（`PensieveEraseConfirm`），不会直接删。
 //    声音点了当场生效（`DiaryPageView` 把绑定接到 `DiarySound.setEnabled(_:)`）；语言下次启动生效。
 //  · 记忆或历史读不出、有字写不出来：用印刷体如实印出来（印刷的是系统，`PrintedNotice`）。
+//  · 当前那一项（语言、声音）除了墨线，还给 VoiceOver 报「已选」（`.isSelected`，2026-12-17 冥想盆后续审阅补）：
+//    墨线只看得见，读屏时两行原来都只是普通按钮。墨线和「已选」用同一个判断（`isCurrent`），不会一个标了另一个没标。
 //
 //  ── 为什么不会和书写冲突 ──
 //  这一层盖住整张纸、接住全部手势（`contentShape` + 拖动手势），下面的画布收不到触摸，所以翻页那一划不会落墨。
@@ -167,7 +169,7 @@ struct PensievePageView: View {
                 .allowsHitTesting(false)
             // 当前语言、当前声音开关下面各一道墨线。
             Canvas { context, _ in
-                for target in page.targets where target.action == .language(language) || target.action == .sound(soundOn) {
+                for target in page.targets where isCurrent(target.action) {
                     let gap = PensieveLook.underlineGapInGlyphs * PensievePages.entryGlyph
                     let y = target.region.bottom + gap
                     var path = Path()
@@ -189,7 +191,7 @@ struct PensievePageView: View {
                     .contentShape(Rectangle())
                     .offset(x: target.region.left - pad, y: target.region.top - pad)
                     .onTapGesture { onTarget(target.action) }
-                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAddTraits(isCurrent(target.action) ? [.isButton, .isSelected] : .isButton)
                     .accessibilityLabel(Self.label(target.action))
             }
         }
@@ -197,6 +199,11 @@ struct PensievePageView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(page.texts.joined(separator: "\n"))
         .offset(x: column.left, y: column.top)
+    }
+
+    /// 这一项是不是当前的选择（下面画墨线、读屏报「已选」）。「删除全部日记」永远不是。
+    private func isCurrent(_ action: PensieveTarget.Action) -> Bool {
+        action == .language(language) || action == .sound(soundOn)
     }
 
     private static func label(_ action: PensieveTarget.Action) -> String {

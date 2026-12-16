@@ -1,10 +1,10 @@
-// markdown.ts — 极简 Markdown → HTML（只给隐私政策页用）
+// markdown.ts — 极简 Markdown → HTML（只给隐私政策页与支持页用）
 //
-// 所属：server/ 核心 · 隐私政策页。纯字符串处理。
+// 所属：server/ 核心 · 公开页面。纯字符串处理。
 // 为什么自己写：只要标题、段落、无序列表、粗体、链接、行内代码这几样，
 // 引一个 Markdown 包会让持有 key 的进程多一串依赖。
 // 安全：先对全部文字做 HTML 转义，再识别这几种标记；链接只允许 http(s) 与 mailto，
-// 其它（如 javascript:）原样当文字输出。所以即使政策原文里混进 HTML 也不会被执行。
+// 其它（如 javascript:）原样当文字输出。所以即使原文里混进 HTML 也不会被执行。
 
 export function escapeHtml(text: string): string {
   return text

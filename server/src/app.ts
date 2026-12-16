@@ -1,7 +1,7 @@
-// app.ts — 后端核心：五条路由，一个 (Request) => Promise<Response> 函数
+// app.ts — 后端核心：六条路由，一个 (Request) => Promise<Response> 函数
 //
 // 所属：server/ 核心。Workers（entry-worker.ts）与上海 Node（entry-node.ts）共用这一份。
-// 只用 Web 标准 API；存储、上游 fetch、时钟、随机数、日志输出、隐私政策原文全部注入，
+// 只用 Web 标准 API；存储、上游 fetch、时钟、随机数、日志输出、隐私政策与支持页原文全部注入，
 // 所以单元测试能用假上游与可控时钟把每条路径跑一遍。
 // 协议以 plan.md §0.2 为准（路径、状态码、error 字段、头名一字不差），客户端按同一张表写。
 // 关键取舍：
@@ -12,6 +12,8 @@
 // - 每个请求只记一行元数据日志（log.ts），不记请求头、请求体、IP、上游回应。
 // - 任何未预料的异常回 500 {"error":"internal"}；日志只记异常类名（attest 字段写 error:<类名>）便于定位，
 //   不把异常信息（可能含内部细节）放进响应或日志。
+// - /support（2026-12-17 加）：App Store Connect 的 Support URL 必填、且要有真实联系方式；
+//   和 /privacy 一样是嵌进构建的静态页，缺原文就 404，不回一张空页冒充上线。
 
 import { AssertionError, verifyAssertion } from "./attest/assertion.js";
 import { AttestationError, verifyAttestation } from "./attest/attestation.js";
@@ -19,7 +21,7 @@ import { fromBase64, sha256, toBase64, toBase64Url, utf8 } from "./bytes.js";
 import { bypassActive, type Config } from "./config.js";
 import { buildUpstreamBody, callUpstream, slimResponse, type FetchLike } from "./forward.js";
 import { deviceHash, formatLogLine, routeLabel } from "./log.js";
-import { choosePrivacyLanguage, renderPrivacyPage, type PrivacyTexts } from "./privacy/page.js";
+import { choosePageLanguage, renderPrivacyPage, renderSupportPage, type PageLanguage, type PageTexts } from "./privacy/page.js";
 import type { Store } from "./store.js";
 
 export interface AppDeps {
@@ -33,10 +35,12 @@ export interface AppDeps {
   readonly randomBytes: (length: number) => Uint8Array;
   /** 日志输出：每次调用一行 JSON。 */
   readonly log: (line: string) => void;
-  readonly privacy: PrivacyTexts;
+  readonly privacy: PageTexts;
+  /** 支持页原文（联系方式与常见问题）。 */
+  readonly support: PageTexts;
 }
 
-export const ROUTES = ["/v1/challenge", "/v1/attest", "/v1/chat", "/privacy", "/healthz"] as const;
+export const ROUTES = ["/v1/challenge", "/v1/attest", "/v1/chat", "/privacy", "/support", "/healthz"] as const;
 
 /** 请求头名（客户端按这几个写）。 */
 export const HEADER = {
@@ -250,9 +254,16 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
     }
   }
 
-  function privacy(request: Request, url: URL): Outcome {
-    const page = renderPrivacyPage(deps.privacy, choosePrivacyLanguage(url, request.headers.get("Accept-Language")));
-    if (page === null) return plain(json(404, { error: "privacy_not_published" }));
+  /** 静态页：选语言、渲染；该语言没有原文回 404 `missing`。 */
+  function staticPage(
+    request: Request,
+    url: URL,
+    render: (texts: PageTexts, language: PageLanguage) => string | null,
+    texts: PageTexts,
+    missing: string,
+  ): Outcome {
+    const page = render(texts, choosePageLanguage(url, request.headers.get("Accept-Language")));
+    if (page === null) return plain(json(404, { error: missing }));
     return plain(
       new Response(page, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } }),
     );
@@ -270,7 +281,9 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
       case "/v1/chat":
         return expect("POST") ?? chat(request);
       case "/privacy":
-        return expect("GET") ?? privacy(request, url);
+        return expect("GET") ?? staticPage(request, url, renderPrivacyPage, deps.privacy, "privacy_not_published");
+      case "/support":
+        return expect("GET") ?? staticPage(request, url, renderSupportPage, deps.support, "support_not_published");
       case "/healthz":
         // 不暴露放行状态、版本或任何配置。
         return expect("GET") ?? plain(json(200, { ok: true }));

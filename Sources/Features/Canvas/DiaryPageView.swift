@@ -57,7 +57,8 @@
 //  你写字的沙沙声来自画布的 `onPenMotion`，他写字的沙沙声和触感在同一处开停。改动都贴着原有的触感和封面那几行，
 //  因为冥想盆分支会大改这个 body，贴着原处合并时最好认。
 //  2026-12-17 接上冥想盆合入时的声音待办：点盆开始吸入 / 吐出时播盆的开合声（`togglePensieve`）；
-//  这一轮回应带小画时播小画的铃音（`model.vignette` 变成非 nil，和回应同时开写）；
+//  这一轮回应带小画时播小画的铃音——2026-12-17 起在小画第一笔落墨那一刻响（`ReplyOnPage.vignetteStartsAt`，
+//  交给 `sound.playReplyScratch` 排），原先跟着 `model.vignette` 在回应开写时就响、比画早了整段字；
 //  冥想盆最后一页的「声音 开着 / 关着」绑到 `sound.isEnabled` / `sound.setEnabled(_:)`；删除全部日记前先把声音放回默认，
 //  再由 `DiaryEraser` 删掉那个键，回到第一次打开的样子。
 //
@@ -319,7 +320,6 @@ struct DiaryPageView: View {
                 .onChange(of: model.pageTurnCount) { sound.play(.pageTurn) }
                 .onChange(of: model.browsing) { if posture == .ajar { sound.play(.pageTurn) } }
                 // 小画的铃音：这一轮回应带小画时，和回应同一刻响（小画是回应的最后几笔，铃音先于它浮现）。
-                .onChange(of: model.vignette) { _, vignette in if vignette != nil { sound.play(.vignette) } }
                 .onAppear { reportPageArea(geometry.size, insets: insets, safeTop: screen.safeAreaInsets.top) }
                 .onChange(of: geometry.size) { _, new in
                     reportPageArea(new, insets: pageInsets(new, safe: screen.safeAreaInsets), safeTop: screen.safeAreaInsets.top)
@@ -373,7 +373,7 @@ struct DiaryPageView: View {
         .onChange(of: model.reply?.playback) { _, playback in
             if case .playing(let since)? = playback, let reply = model.reply {
                 haptics.play(reply.sequence, from: (ContinuousClock.now - since).inSeconds)
-                sound.playReplyScratch(reply.sequence, since: since)
+                sound.playReplyScratch(reply.sequence, since: since, vignetteStartsAt: reply.vignetteStartsAt)
             } else {
                 haptics.stop()
                 sound.stopReplyScratch()

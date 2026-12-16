@@ -5,7 +5,7 @@
 - 服务器只转发、不保存：不存、不记日记内容、图片、模型回应。
 - 防盗用靠 Apple **App Attest**（证明请求来自真的 App）加按设备限流，不做用户登录。
 - 一份 TypeScript 代码，两种运行方式：
-  - **Cloudflare Workers**（海外后端 + 隐私政策页，第一期对外）：`src/entry-worker.ts`，状态放在一个全局 Durable Object（SQLite 存储）里。
+  - **Cloudflare Workers**（海外后端 + 隐私政策页 + 支持页，第一期对外）：`src/entry-worker.ts`，状态放在一个全局 Durable Object（SQLite 存储）里。
   - **上海腾讯云 Node 20**（第一期只在本机 `127.0.0.1:8787`，备案通过后再对外）：`src/entry-node.ts`，状态放在 `/opt/tomriddlesdiary/var/state.json`。
 - **零运行时依赖**：持有 key 的进程不带任何第三方包。`package.json` 里只有精确版本的开发依赖（TypeScript、Node 类型、wrangler、Workers 类型）。
 - 不会被编进 App：`server/` 不在 Xcode 工程的同步文件组里。
@@ -15,7 +15,7 @@
 ```
 server/
   src/
-    app.ts              五条路由的核心（Workers 与 Node 共用）
+    app.ts              六条路由的核心（Workers 与 Node 共用）
     settings.ts         所有可调参数的唯一定义处（单位、来源、「未经测量」说明）
     config.ts           读部署环境变量、校验必填、算临时放行开关
     bytes.ts            Base64 / 哈希 / HMAC 小工具（只用 Web 标准 API）
@@ -23,12 +23,12 @@ server/
     forward.ts          白名单重拼上游请求体、调上游、瘦身回应
     store.ts            存储接口；store-memory.ts（测试）、store-file.ts（上海）、store-durable.ts（Workers）
     attest/             App Attest 校验：der.ts、cbor.ts、apple-root.ts、certificates.ts、attestation.ts、assertion.ts
-    privacy/            隐私政策页：markdown.ts、page.ts
-    generated/          构建时生成的隐私政策原文（gitignored）
+    privacy/            对外静态页（隐私政策、支持页）：markdown.ts、page.ts
+    generated/          构建时生成的隐私政策与支持页原文（gitignored）
     entry-node.ts       上海入口
     entry-worker.ts     Workers 入口
   test/                 node:test 单元测试；fixtures/ 是 Apple 官方样例
-  scripts/embed-privacy.mjs   构建时把 docs/privacy-policy*.md 嵌进代码
+  scripts/embed-privacy.mjs   构建时把 docs/privacy-policy*.md 与 docs/support*.md 嵌进代码
   deploy/               systemd 服务、环境文件模板、只读快照、写 key 脚本、第二期 Caddyfile 模板
   wrangler.toml         Workers 配置
 ```
@@ -42,7 +42,8 @@ server/
 | `GET /v1/challenge` | 无 | `200 {"challenge":"<32 字节随机数 base64url 无填充>","expiresInSeconds":300}` | `503 {"error":"busy"}` |
 | `POST /v1/attest` | `{"keyId":"<base64>","attestation":"<base64>","challenge":"<上一步拿到的>"}` | `204` | `400 bad_request`；`401 {"error":"attestation_invalid","reason":"<原因>"}`；`409 challenge_unknown`；`413 too_large`；`503 attest_not_configured`（Team ID 没填） |
 | `POST /v1/chat` | 头 `X-TRD-Key-Id` + `X-TRD-Assertion`（base64）；**或**（只在临时放行开着时）`X-TRD-Install-Id`（UUID）。体：`{"challenge":"...","chat":{"messages":[...],"temperature":0.85,"max_tokens":300}}` | `200 {"choices":[{"message":{"content":"..."},"finish_reason":"stop"}]}`，头 `X-TRD-Attest: verified` 或 `bypassed` | `400 bad_request`；`401 unknown_key` / `attestation_required` / `assertion_invalid`；`409 challenge_unknown`；`413 too_large`；`429 daily_limit`；`502 {"error":"upstream","status":<n>}`；`504 upstream_timeout` |
-| `GET /privacy` | `?lang=en` 或 `Accept-Language` 以 en 开头 → 英文，否则中文 | `200 text/html; charset=utf-8` | `404 privacy_not_published` |
+| `GET /privacy` | `?lang=en` / `?lang=zh` 优先；没带时 `Accept-Language` 以 en 开头 → 英文，否则中文。App 与 App Store Connect 都带 `?lang=` | `200 text/html; charset=utf-8` | `404 privacy_not_published` |
+| `GET /support` | 同 `/privacy`。原文 `docs/support.md`、`docs/support.en.md`（联系邮箱与常见问题；App Store Connect 的 Support URL） | `200 text/html; charset=utf-8` | `404 support_not_published` |
 | `GET /healthz` | 无 | `200 {"ok":true}`（不暴露放行状态） | — |
 
 失败体都是 `{"error":"<上表里的词>"}`。未知路径 `404 not_found`，方法不对 `405 method_not_allowed`，意外异常 `500 internal`（不带异常信息）。
@@ -134,9 +135,9 @@ Apple 文档与样例自身不一致的两处（测试按规则与实际值断�
 
 1. 你本人：`npx wrangler login`（浏览器授权）；`npx wrangler secret put DEEPSEEK_API_KEY`（粘贴 key）。
 2. `openssl rand -base64 32 | npx wrangler secret put LOG_HASH_SALT`。
-3. 准备隐私政策原文：`docs/privacy-policy.md` 与 `docs/privacy-policy.en.md`，或用 `PRIVACY_ZH` / `PRIVACY_EN` 指向别处。缺了构建会打醒目警告、`/privacy` 回 404。
+3. 准备隐私政策与支持页原文：`docs/privacy-policy.md`、`docs/privacy-policy.en.md`、`docs/support.md`、`docs/support.en.md`，或用 `PRIVACY_ZH` / `PRIVACY_EN` / `SUPPORT_ZH` / `SUPPORT_EN` 指向别处。缺了构建会打醒目警告、对应页回 404。
 4. `npm run deploy:worker`（放行关着），或带 `-- --var ATTEST_BYPASS_UNTIL:<UTC 时间>`。
-5. 验证：`/v1/challenge` 200 且证书有效；未证明的 `/v1/chat` 401；`/privacy` 200。
+5. 验证：`/v1/challenge` 200 且证书有效；未证明的 `/v1/chat` 401；`/privacy`、`/support` 200。
 
 ### 上海腾讯云（第一期只在本机）
 
@@ -173,7 +174,7 @@ Apple 文档与样例自身不一致的两处（测试按规则与实际值断�
 
 - **填 Team ID**：拿到后写进 `wrangler.toml` 的 `APPLE_TEAM_ID` 并重新部署；上海改环境文件后重启。之后按上一节逐项核对（真机 `verified`、`.xcent`、bundle ID 一致）。
 - **关临时放行**：提交 App Store 审核前，不带 `--var` 重新部署 Workers；上海的 `ATTEST_BYPASS_UNTIL` 保持空。
-- 把 `https://<Workers 地址>/privacy` 填进 App Store Connect。
+- 把 `https://<Workers 地址>/privacy?lang=…` 与 `/support?lang=…` 填进 App Store Connect（英文本地化 `lang=en`、简体中文 `lang=zh`）。
 - 备案通过后启动第二期（上海对外：Caddy + 证书 + 443，模板 `deploy/Caddyfile.example`）。
 
 ## 已知限制

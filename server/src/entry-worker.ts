@@ -1,4 +1,4 @@
-// entry-worker.ts — Cloudflare Workers 入口（海外后端 + 隐私政策页）
+// entry-worker.ts — Cloudflare Workers 入口（海外后端 + 隐私政策页 + 支持页）
 //
 // 所属：server/ Workers 专用入口，Node 侧不编译它；由 wrangler 自带的 esbuild 打包。
 // 职责：从 Workers 的 env 取四个部署变量、装配同一份 createApp，并导出 Durable Object 类 BackendState。
@@ -13,6 +13,7 @@ import { createApp } from "./app.js";
 import { ConfigError, describeAttestStatus, loadConfig, type Config, type EnvTable } from "./config.js";
 import { BUILT_AT_MS } from "./generated/build-info.js";
 import { PRIVACY_EN, PRIVACY_ZH } from "./generated/privacy-text.js";
+import { SUPPORT_EN, SUPPORT_ZH } from "./generated/support-text.js";
 import { BackendState, DurableStoreClient } from "./store-durable.js";
 
 export { BackendState };
@@ -51,6 +52,7 @@ function handlerFor(env: Env): (request: Request) => Promise<Response> {
     randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),
     log: (line) => console.log(line),
     privacy: { zh: PRIVACY_ZH, en: PRIVACY_EN },
+    support: { zh: SUPPORT_ZH, en: SUPPORT_EN },
   });
 }
 

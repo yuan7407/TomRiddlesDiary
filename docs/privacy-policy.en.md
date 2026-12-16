@@ -63,4 +63,4 @@ The App is not directed at children under 13.
 
 If this policy changes, this page will be updated along with its effective date.
 
-Contact: (to be provided by the user)
+Contact: [yuan7407@gmail.com](mailto:yuan7407@gmail.com), or see the [support page](https://tomriddlesdiary.yuan7407.workers.dev/support?lang=en).

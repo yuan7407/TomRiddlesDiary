@@ -480,9 +480,12 @@ nonisolated final class ConsentFlowTests: XCTestCase {
     }
 
     func testPrivacyPolicyURLFollowsTheLanguage() {
-        XCTAssertTrue(ConsentSettings.privacyPolicyURL(preferredLocalization: "zh-Hans").absoluteString.hasSuffix("privacy-policy.html"))
-        XCTAssertTrue(ConsentSettings.privacyPolicyURL(preferredLocalization: "en").absoluteString.hasSuffix("privacy-policy.en.html"))
-        XCTAssertTrue(ConsentSettings.privacyPolicyURL(preferredLocalization: nil).absoluteString.hasSuffix("privacy-policy.en.html"))
+        // 总是带 ?lang=：Worker 没带参数时按浏览器语言选，且非 en 开头一律给中文，和 App 的规则不同。
+        let base = "https://tomriddlesdiary.yuan7407.workers.dev/privacy"
+        XCTAssertEqual(ConsentSettings.privacyPolicyURL(preferredLocalization: "zh-Hans").absoluteString, base + "?lang=zh")
+        XCTAssertEqual(ConsentSettings.privacyPolicyURL(preferredLocalization: "en").absoluteString, base + "?lang=en")
+        XCTAssertEqual(ConsentSettings.privacyPolicyURL(preferredLocalization: "ja").absoluteString, base + "?lang=en")
+        XCTAssertEqual(ConsentSettings.privacyPolicyURL(preferredLocalization: nil).absoluteString, base + "?lang=en")
     }
 
     /// 空白纸上排一遍：对开照 `composeSpreadOpening`、单页照 `composeSinglePageOpening`（含线下提示要在纸上）。

@@ -16,6 +16,7 @@ import { toArrayBuffer } from "./bytes.js";
 import { ConfigError, describeAttestStatus, loadConfig } from "./config.js";
 import { BUILT_AT_MS } from "./generated/build-info.js";
 import { PRIVACY_EN, PRIVACY_ZH } from "./generated/privacy-text.js";
+import { SUPPORT_EN, SUPPORT_ZH } from "./generated/support-text.js";
 import { FileStore } from "./store-file.js";
 
 export interface NodeServerOptions {
@@ -144,6 +145,7 @@ async function main(): Promise<void> {
     randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),
     log: (line) => process.stdout.write(`${line}\n`),
     privacy: { zh: PRIVACY_ZH, en: PRIVACY_EN },
+    support: { zh: SUPPORT_ZH, en: SUPPORT_EN },
   });
   const running = await startNodeServer({ handler, host: "127.0.0.1", port, maxBodyBytes: config.settings.maxBodyBytes });
   console.log(`[tomriddlesdiary-backend] 已启动，监听 127.0.0.1:${running.port}；${describeAttestStatus(config)}`);
