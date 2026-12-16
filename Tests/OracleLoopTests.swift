@@ -284,8 +284,8 @@ nonisolated final class OracleLoopTests: XCTestCase {
         await waitUntil("第二次被问，魂开始写") { second.phase == .replying }
         XCTAssertEqual(oracle.requests.map(\.identityAsked), [false, true], "第二次请求没告诉他被问过一次")
         XCTAssertTrue(memory.remembered.identityRevealed, "第二次被问报了名字，记忆里却没记下")
-        XCTAssertTrue(SoulHand.Opening.hintText(identityRevealed: memory.remembered.identityRevealed)
-            .contains("「\(SoulHand.Opening.revealedName)」"), "报了名字，提示还是「？」")
+        XCTAssertEqual(SoulHand.Opening.hintText(identityRevealed: memory.remembered.identityRevealed),
+                       SoulHand.Opening.hintText(identityRevealed: true), "报了名字，提示还是「？」")
     }
 
     /// 界面还没报过页面尺寸时，**不许猜一个页面大小硬写**——猜出来的落点会画到纸外。

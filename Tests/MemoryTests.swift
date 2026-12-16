@@ -190,7 +190,8 @@ nonisolated final class MemoryTests: XCTestCase {
         XCTAssertNil(again.problem)
         XCTAssertTrue(again.remembered.identityRevealed)
         XCTAssertEqual(again.remembered.turns, [turn(1)], "记下揭露不能动原来的对话")
-        XCTAssertTrue(SoulHand.Opening.hintText(identityRevealed: again.remembered.identityRevealed).contains("「汤姆·里德尔」"))
+        XCTAssertEqual(SoulHand.Opening.hintText(identityRevealed: again.remembered.identityRevealed),
+                       SoulHand.Opening.hintText(identityRevealed: true))
     }
 
     /// 两种状态都跨「重开」（新开一个 SoulMemory 读同一个加密文件）：
@@ -214,8 +215,8 @@ nonisolated final class MemoryTests: XCTestCase {
         XCTAssertNil(afterTelling.problem)
         XCTAssertTrue(afterTelling.remembered.identityAsked)
         XCTAssertTrue(afterTelling.remembered.identityRevealed, "重开后忘了他报过名字")
-        XCTAssertTrue(SoulHand.Opening.hintText(identityRevealed: afterTelling.remembered.identityRevealed)
-            .contains("「\(SoulHand.Opening.revealedName)」"))
+        XCTAssertEqual(SoulHand.Opening.hintText(identityRevealed: afterTelling.remembered.identityRevealed),
+                       SoulHand.Opening.hintText(identityRevealed: true))
     }
 
     // MARK: 称呼那一行

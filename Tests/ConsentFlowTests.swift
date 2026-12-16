@@ -512,8 +512,8 @@ nonisolated final class ConsentFlowTests: XCTestCase {
                 page = PageRegion(left: margin, top: top, width: 402 - margin * 2, height: 874 - top - (34 + margin))
             }
             composed = try composer.composeOnSinglePage(text, below: nil, page: page, on: emptyMap(page), seed: HandwritingFeel.defaultSeed)
-            let hintY = composed.placement.region.bottom + o.singlePageLineBelowText * unit + o.hintBelowLine * unit
-            XCTAssertLessThan(hintY, page.bottom, "\(screen)：同意书下面放不下线和「画一个勾」的提示")
+            let hintY = composed.placement.region.bottom + o.singlePageHintBelowText * unit
+            XCTAssertLessThan(hintY, page.bottom, "\(screen)：同意书下面放不下「画一个勾」的提示")
         }
         XCTAssertTrue(composed.uncoveredCharacters.isEmpty, "\(screen)：同意书里有写不出来的字 \(String(composed.uncoveredCharacters))")
         return composed.sequence.totalDuration

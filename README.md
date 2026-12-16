@@ -90,7 +90,7 @@ xcodebuild -project TomRiddlesDiary.xcodeproj -scheme TomRiddlesDiary \
 bash scripts/repo_check.sh
 ```
 
-预期 `N tests, 0 failures`（iPhone Duo 与 iPhone 17 模拟器都是这个数，N 见下）与 `✓ 检查通过`（`PersonaLiveEvalTests` 默认跳过；要拿真模型测人设，在 xcodebuild 前加 `TEST_RUNNER_TOM_LIVE_EVAL=1`，会联网花钱）。
+预期 `504 tests, 0 failures`（iPhone Duo 与 iPhone 17 模拟器都是这个数，其中 1 条默认跳过，见括号）与 `✓ 检查通过`（`PersonaLiveEvalTests` 默认跳过；要拿真模型测人设，在 xcodebuild 前加 `TEST_RUNNER_TOM_LIVE_EVAL=1`，会联网花钱）。
 
 模拟器能跑不等于体验通过：手感、书写节奏、触感、毫米换算和中文识别都必须 Duo 真机主观评审。
 

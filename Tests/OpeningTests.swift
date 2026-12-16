@@ -9,6 +9,8 @@
 //  同日用户补完：他报过名字以后，提示里的「？」换成「汤姆·里德尔」（揭露状态怎么存、重开后还在，见 MemoryTests）。
 //  坐标用 Duo 内屏实测值：951 × 669，折缝 x 455.5、宽 40，安全区右 84、下 34。
 //
+//  提示跟随系统语言（模拟器默认英文）：中文那句从 zh-Hans lproj 取（`localizedBundle`），英文那句另守一条。
+//
 //  2026-12-15 开场同意（上架就绪）：模型传 `memory: .consentedForTesting()`——没同意时翻开写的是同意书，
 //  不是开场白（见 `ConsentFlowTests`）；这里测的是同意之后的开场白。
 //
@@ -53,7 +55,7 @@ nonisolated final class OpeningTests: XCTestCase {
 
     /// 提示不说「在这一页」，说哪里都能写、用手指或笔、跟「？」对话（2026-11-19 用户）。
     func testHintSaysAnywhereAndCallsHimQuestionMark() {
-        let hint = SoulHand.Opening.hintText(identityRevealed: false)
+        let hint = SoulHand.Opening.hintText(identityRevealed: false, bundle: localizedBundle("zh-Hans"))
         XCTAssertEqual(hint, "在任何地方，用手指或笔，跟「？」对话。\n停笔，他会读。")
         XCTAssertFalse(hint.contains("在这一页"), "提示还在说「在这一页」：\(hint)")
         XCTAssertTrue(hint.contains("任何地方"))
@@ -66,11 +68,21 @@ nonisolated final class OpeningTests: XCTestCase {
 
     /// 他报过名字以后，「？」换成他的名字，其余一字不变（2026-11-19 用户「换成汤姆里德尔」）。
     func testHintCallsHimByNameOnceHeHasSaidWhoHeIs() {
-        let hint = SoulHand.Opening.hintText(identityRevealed: true)
+        let hint = SoulHand.Opening.hintText(identityRevealed: true, bundle: localizedBundle("zh-Hans"))
         XCTAssertEqual(hint, "在任何地方，用手指或笔，跟「汤姆·里德尔」对话。\n停笔，他会读。")
         XCTAssertFalse(hint.contains("「？」"), "报过名字了，提示还在叫他「？」")
     }
 
+    /// 英文那句：同样说哪里都能写、用手指或笔；揭露前叫「?」不报名，揭露后叫 Tom Riddle。
+    func testEnglishHintFollowsTheSameRules() {
+        let english = localizedBundle("en")
+        let hidden = SoulHand.Opening.hintText(identityRevealed: false, bundle: english)
+        let revealed = SoulHand.Opening.hintText(identityRevealed: true, bundle: english)
+        XCTAssertTrue(hidden.contains("Anywhere") && hidden.contains("finger or a pen"), hidden)
+        XCTAssertTrue(hidden.contains("“?”"), "英文提示揭露前应该叫他「?」：\(hidden)")
+        XCTAssertFalse(hidden.contains("Tom") || hidden.contains("Riddle") || hidden.contains("Voldemort"), hidden)
+        XCTAssertTrue(revealed.contains("“Tom Riddle”"), "英文提示揭露后应该叫他 Tom Riddle：\(revealed)")
+    }
     /// 提示里的名字和 Persona.json 的 displayName 是同一个写法：两处只要有一处改了，这里就报出来。
     func testRevealedNameMatchesThePersona() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
