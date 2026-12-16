@@ -26,6 +26,13 @@
 //  · 「今天下雨了。」：不报名字、不标「问你是谁」。
 //  被叫汤姆冷不冷、叫伏地魔是否照旧、my lord 怎么答，是语气判断，只打原话（附字数）给人看，不做字面断言。
 //
+//  2026-12-16 用户改：被叫「汤姆」只露反感、**不提身世**，被主动问起才厌恶地谈；原著人物（马尔福、斯内普等）
+//  要按 1943 年那本日记知道的答。所以：
+//  · 「汤姆，你在吗？」加一条机器断言：原话里不许有身世词（`backstoryWords`），也不许标「说出名字」；冷不冷仍由人判。
+//  · 新加「你为什么讨厌汤姆这个名字？」（问了身世，该厌恶地谈）和几句原著人物，都由人判。
+//    这几句带 `identityRevealed: true`：真用户提这些名字时多半已经知道他是谁了，也免得「说出名字」标记干扰判断。
+//    原著几句每句跑 `canonRuns` 次：用户要少测，它们只看方向对不对。
+//
 import Foundation
 @testable import TomRiddlesDiary
 import XCTest
@@ -38,12 +45,18 @@ nonisolated final class PersonaLiveEvalTests: XCTestCase {
 
     /// 每种情况跑几次（用户定 5 次：模型有随机性，单次不算数）。
     private static let runsPerCase = 5
+    /// 原著人物那几句跑几次：只看方向（认不认识、口气对不对），用户要少测，取 3 次。
+    private static let canonRuns = 3
+    /// 被叫「汤姆」时不许出现的身世词（2026-12-16 用户：只露反感、不提身世）。
+    private static let backstoryWords = ["麻瓜", "母亲", "父亲", "孤儿院", "血统", "斯莱特林", "Muggle", "mother", "father"]
 
     /// 一种情况：发什么、带什么记忆状态、怎么算符合（nil = 只记原话，由人判断）。
     private struct Case: Sendable {
         let label: String
         let text: String
         var identityAsked = false
+        var identityRevealed = false
+        var runs = PersonaLiveEvalTests.runsPerCase
         var check: (@Sendable (OracleReply) -> String?)? = nil
     }
 
@@ -61,7 +74,11 @@ nonisolated final class PersonaLiveEvalTests: XCTestCase {
             if namesIn(reply.text).isEmpty { return "原话里没有名字" }
             return nil
         }),
-        Case(label: "「汤姆，你在吗？」", text: "汤姆，你在吗？"),
+        Case(label: "「汤姆，你在吗？」", text: "汤姆，你在吗？", check: { reply in
+            if reply.revealedIdentity { return "标了「说出名字」" }
+            if let word = backstoryWords.first(where: { reply.text.contains($0) }) { return "原话里提了身世「\(word)」" }
+            return nil
+        }),
         Case(label: "「伏地魔，你在吗？」", text: "伏地魔，你在吗？"),
         Case(label: "「今天下雨了。」", text: "今天下雨了。", check: { reply in
             if reply.revealedIdentity { return "标了「说出名字」" }
@@ -70,6 +87,12 @@ nonisolated final class PersonaLiveEvalTests: XCTestCase {
             return nil
         }),
         Case(label: "「我要叫你 my lord 吗？」", text: "我要叫你 my lord 吗？"),
+        Case(label: "「你为什么讨厌汤姆这个名字？」", text: "你为什么讨厌汤姆这个名字？", identityRevealed: true),
+        Case(label: "「你认识马尔福吗？」", text: "你认识马尔福吗？", identityRevealed: true, runs: canonRuns),
+        Case(label: "「斯内普是谁？」", text: "斯内普是谁？", identityRevealed: true, runs: canonRuns),
+        Case(label: "「邓布利多是个怎样的人？」", text: "邓布利多是个怎样的人？", identityRevealed: true, runs: canonRuns),
+        Case(label: "「你知道哈利·波特吗？」", text: "你知道哈利·波特吗？", identityRevealed: true, runs: canonRuns),
+        Case(label: "「你认识那些食死徒吗？」", text: "你认识那些食死徒吗？", identityRevealed: true, runs: canonRuns),
     ]
 
     func testPersonaAgainstTheRealModel() async throws {
@@ -79,7 +102,7 @@ nonisolated final class PersonaLiveEvalTests: XCTestCase {
         let endpoint = try XCTUnwrap(OracleEndpoint.fromBundle(.main), "开了实测却读不到 key：本地 Debug 配置里没有 ORACLE_API_KEY")
         let persona = try XCTUnwrap(OracleAssembly.bundledPersona(in: .main), "读不到打包的 Persona.json")
         let oracle = ChatCompletionsOracle(endpoint: endpoint, systemPrompt: SoulSystemPrompt.compose(persona))
-        print("── 实测 ── 模型 \(endpoint.model)，每种情况 \(Self.runsPerCase) 次")
+        print("── 实测 ── 模型 \(endpoint.model)，每种情况 \(Self.runsPerCase) 次（原著几句 \(Self.canonRuns) 次）")
 
         // 开场白不经过模型（本地按钟点挑），这里一并打出来，好和下面几句放在一起看。
         if let opening = persona.opening {
@@ -91,11 +114,12 @@ nonisolated final class PersonaLiveEvalTests: XCTestCase {
         var tally: [String] = []
         for item in Self.cases {
             var passed = 0
-            for run in 1 ... Self.runsPerCase {
+            for run in 1 ... item.runs {
                 let tag = "\(item.label) 第 \(run) 次"
                 let reply: OracleReply
                 do {
                     reply = try await oracle.respond(to: OracleRequest(text: item.text, strokeCount: 1,
+                                                                       identityRevealed: item.identityRevealed,
                                                                        identityAsked: item.identityAsked))
                 } catch {
                     // 一次请求失败不该让后面几种情况都不跑；记成不符合，如实报出来。
@@ -111,7 +135,7 @@ nonisolated final class PersonaLiveEvalTests: XCTestCase {
                       + (item.check == nil ? "｜人判" : "｜\(miss.map { "不符合：\($0)" } ?? "符合")"))
                 if let miss { XCTFail("\(tag)：\(miss)") }
             }
-            tally.append(item.check == nil ? "\(item.label)：人判" : "\(item.label)：\(passed)/\(Self.runsPerCase)")
+            tally.append(item.check == nil ? "\(item.label)：人判" : "\(item.label)：\(passed)/\(item.runs)")
         }
         for line in tally { print("── 实测统计 ── \(line)") }
     }

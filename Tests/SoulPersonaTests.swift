@@ -18,6 +18,12 @@
 //     同日用户又改两处：第一次被问「你是谁」先不报名字、第二次才报（多一轮神秘感）；被叫「汤姆」要看得出反感。
 //     断言这两段在，并且第二次被问的暗号和 App 发的那一行（`OracleRequest.identityAskedNote`）对得上。
 //
+//  五、**被叫「汤姆」只露反感、不提身世；原著人物按 1943 年那本日记知道的答**（2026-12-16 用户）：
+//     上一版实测他被叫汤姆时 5 次都提「麻瓜」、3 次提「抛弃我母亲」，用户改成「表现出反感、不提身世，
+//     但是对方主动问了也可以厌恶地讨论」；又要马尔福、斯内普这类原著人物的回应符合原著。
+//     断言铁律里有「不提身世」、旧的「那个姓是抛弃你母亲的麻瓜留下的」那个角度已删、身世段和原著段都在。
+//     模型听不听只能靠 `PersonaLiveEvalTests` 实测。
+//
 //  ── 恢复记录（H12，2026-11-16）──
 //  这 8 条里的大部分在 `d7b8f70`（删 IP 门禁那次）被一条写得太宽的删除误删，
 //  只剩一个末尾多逗号的坏夹具，而当时报的测试总数里少了它们，没人发现。
@@ -138,6 +144,26 @@ nonisolated final class SoulPersonaTests: XCTestCase {
         XCTAssertTrue(prompt.contains("每次 12 到 30 个字"))
     }
 
+    /// 被叫「汤姆」只露反感、不提身世；被问起身世才厌恶地谈；原著人物停在 1943 年（2026-12-16 用户）。
+    func testBundledPromptKeepsBackstoryForWhenAskedAndStopsAt1943() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let persona = try SoulPersonaLoader.decode(Data(contentsOf: root.appendingPathComponent("Sources/Resources/Persona.json")))
+        let prompt = SoulSystemPrompt.compose(persona)
+        // 被叫汤姆：铁律里禁止提身世；旧的「抛弃母亲」角度不能回来，例句也不再带 Muggle。
+        XCTAssertTrue(prompt.contains("不提身世"))
+        XCTAssertFalse(prompt.contains("那个姓是抛弃你母亲的麻瓜留下的"), "被叫汤姆时的角度里又出现了身世")
+        XCTAssertFalse(prompt.contains("It was a Muggle's"), "被叫汤姆的例句里又出现了身世")
+        // 被问起才谈，谈时带厌恶。
+        for point in ["【他问起你的身世时】", "只有他明确问起", "带着厌恶"] {
+            XCTAssertTrue(prompt.contains(point), "身世段少了「\(point)」")
+        }
+        // 原著段：知道的停在 1943 年，之后出生的人不认识。
+        for point in ["你停在 1943 年", "邓布利多教变形术", "斯拉格霍恩", "马尔福", "你不认识的", "斯内普", "食死徒", "魂器"] {
+            XCTAssertTrue(prompt.contains(point), "原著段少了「\(point)」")
+        }
+        // 取他的声音不取意图那条，不能因为原著段被冲掉。
+        XCTAssertTrue(prompt.contains("你借的是他的嗓音，不是他的意图"))
+    }
     /// 名字、人设正文、语气都要在。
     func testComposedPromptCarriesEverything() throws {
         let prompt = SoulSystemPrompt.compose(try SoulPersonaLoader.decode(personaJSON()))
