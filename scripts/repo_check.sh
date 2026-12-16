@@ -117,6 +117,15 @@ else
   fail=1
 fi
 
+# Sound：声音的程序化合成（噪声、滤波、包络 → 采样数组）。只许 Foundation——
+# 合成是纯计算，要能在单测里脱离设备跑；真正出声的 AVFoundation 只许出现在 Features/Audio。
+# 一旦这里 import AVFoundation，「先算好、再播放」的分界就没了，笔声和笔画的同步也测不了。
+if check_layer_imports "Sources/Sound" "Foundation"; then
+  echo "  ✓ Sound 只依赖 Foundation"
+else
+  fail=1
+fi
+
 # Data：他的记忆（记什么、怎么加密存）。只许 Foundation + CryptoKit + Security——
 # 存储不该知道界面长什么样，也要能在测试里脱离界面单独跑（2026-11-18 计划 K3）。
 if check_layer_imports "Sources/Data" "Foundation CryptoKit Security"; then
