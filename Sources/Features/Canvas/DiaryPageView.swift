@@ -61,6 +61,7 @@
 //  点它，纸连同上面的字朝盆缩进去（`PensieveSuction`），翻看界面（`PensieveView`）盖住整张纸、接住全部手势；
 //  再点同一个位置的盆就关回。按钮层在半合翻看层之上、封面之下：纸露出来的任何姿态都能点，封面盖着时点不到。
 //  「删除全部日记」在冥想盆最底下（两步确认），真正删的顺序在 `eraseEverything`。
+//  2026-12-16：冥想盆开着时成页照常、请求照常，但他的回应等你关上冥想盆才开始写（用户选 B，见 `togglePensieve`）。
 //
 
 import PencilKit
@@ -474,11 +475,14 @@ struct DiaryPageView: View {
     /// 点了一下盆：开着就关、关着就开（正在过渡时不理，规则在 `PensieveCurtain`）。
     private func togglePensieve() {
         guard curtain.toggle() else { return }
+        // 冥想盆开着时他的回应先不写（2026-12-16 用户选 B）：一开始吸入就告诉页面模型；完全关上、纸露出来以后再让它写。
+        if curtain.state == .opening { model.pensieveOpened() }
         let duration = curtain.suctionTarget > 0 ? PensieveLook.openDuration : PensieveLook.closeDuration
         withAnimation(.easeInOut(duration: duration)) {
             suction = curtain.suctionTarget
         } completion: {
             withAnimation(.easeInOut(duration: PensieveLook.closeDuration / 2)) { curtain.transitionFinished() }
+            if curtain.state == .closed { model.pensieveClosed() }
         }
     }
 

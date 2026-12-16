@@ -18,8 +18,13 @@
 //    没图时没有画的可能，照旧明说（`englishOnlyNote`）。
 //  · 回来以后，「读到」是画的那一轮不按英文检查、不重问（`writtenLanguage(heard:deviceText:)`）。
 //    真写了英文、他却回中文的那一轮照样重问一次，所以有图时措辞变软也还有这道兜着。
-//  「平时的语言」= 之前的对话用的语言，没有就是中文（人设默认）。没有接 App 的界面语言：
-//  它现在只影响 `String(localized:)` 的字，不进请求。
+//
+//  2026-12-16 用户定全规则（取代上面「平时的语言 = 之前的对话，没有就中文」的临时写法）：
+//  · 他写了字：照现有规则跟着他写的语言走（英文回英文，混写照混）。
+//  · 这一轮是画（或看不清）：用他记住的「当前主要语言」回——你最近一次写字用的语言，存在加密记忆里（`DiaryMemory.language`）；
+//    没记住过就用默认回复语言 = iOS 系统语言（任何语言都按它，不只中英）；冥想盆里手选过界面语言，就以手选的为默认。
+//  发请求时本地不知道是字是画，所以有图时请求里多一句「如果这一轮是画或看不清，用 X 回」（`drawingLanguageNote`），
+//  X 由页面模型算好传进来（`OracleRequest.drawingLanguage`）。
 
 import Foundation
 
@@ -56,7 +61,16 @@ nonisolated enum WrittenLanguage: Equatable, Sendable {
     /// 你只写了英文时，请求里加的那一句（说给模型听的，不上纸）。
     static let englishOnlyNote = "他这一句是用英文写的：你这一次只用英文回，一个汉字也不要。"
     /// 有图、手机认出来是纯拉丁字母时加的那一句：可能是英文字，也可能是一幅画被认成了乱码。
-    static let englishIfWritingNote = "手机认出的是英文字母，但它常把画认成乱码。只有图里他写的确实是英文字，你才只用英文回、一个汉字也不要；如果他画的是画，就照你们平时说话的语言回（之前的对话用什么就用什么，没有就用中文）。"
+    static let englishIfWritingNote = "手机认出的是英文字母，但它常把画认成乱码。只有图里他写的确实是英文字，你才只用英文回、一个汉字也不要。"
+    /// 有图时加的那一句：这一轮如果是画或看不清（没有可跟的文字），回应用哪种语言。
+    static func drawingLanguageNote(_ name: String) -> String {
+        "如果他这一轮画的是画、或者你看不清他写了什么，回应那一行用\(name)写。"
+    }
+    /// 语言代码（zh、en、ja……）在中文里叫什么，写进请求给模型看。请求是中文写的，所以按简体中文取名字。
+    /// 认不出的代码返回 nil（不写那一句，不编一个名字）。
+    static func displayName(ofLanguageCode code: String) -> String? {
+        Locale(identifier: "zh-Hans").localizedString(forLanguageCode: code)
+    }
     /// 他还是用了中文，重问那一次额外的提醒。
     static let englishRetryReminder = "他写的是英文，你刚才用了中文。重新答一次，回应那一行只用英文。"
 }

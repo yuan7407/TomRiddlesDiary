@@ -14,6 +14,7 @@
 //  同日：你问过他一次他是谁也记在这里（`noteIdentityAsked`），下次再问他才报名字（用户「多一轮神秘感」）。
 //  2026-12-15 加 `retire()`：冥想盆底部的「删除全部日记」（计划 Q4）删文件前先让这一份停笔。
 //  对话全文另存在 `SoulArchive`（冥想盆用），压记忆不影响它。
+//  2026-12-16 加：`record` 顺带记下这一句的语言（当前主要语言，见 `DiaryMemory`）。
 //
 //  2026-12-15 加同意记录的读写（上架就绪，审核准则 5.1.2(i)）：画勾同意、撤回同意都立刻存进加密文件。
 //  读坏了（`writingBlocked`）时照旧不写：这一次运行里同意有效，下次启动会再问一次——如实，不兜底
@@ -94,9 +95,9 @@ final class SoulMemory {
         persist()
     }
 
-    /// 记下一轮，顺便记下这一句里说出的称呼。
-    func record(_ turn: OracleTurn, name: String?) {
-        remembered.record(turn, name: name)
+    /// 记下一轮，顺便记下这一句里说出的称呼与这一句的语言（2026-12-16：当前主要语言）。
+    func record(_ turn: OracleTurn, name: String?, language: String? = nil) {
+        remembered.record(turn, name: name, language: language)
         persist()
     }
 

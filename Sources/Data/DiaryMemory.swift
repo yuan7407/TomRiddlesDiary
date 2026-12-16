@@ -13,6 +13,9 @@
 //    旧的记忆文件里没有这一项：按「没报」读，不报错，其余三样原样读出（见 `init(from:)`）。
 //  · 你问过他一次他是谁没有（同日用户「多一轮神秘感」：第一次被问不报名字，第二次才报）。
 //    每一轮都是新请求，他自己不知道被问过几次，只能记在这里、随请求告诉他。也是单向的，旧文件里没有按「没问过」读。
+//  · 当前主要语言（2026-12-16 用户定）：你最近一次**写字**用的语言（基础语言代码，如 zh、en、ja）。
+//    画的那一轮、看不清的那一轮他就用它回；没记过就用默认回复语言（系统语言，或冥想盆里手选的界面语言）。
+//    加的是可选字段：老的记忆文件里没有它，照样读得出来（读出来是 nil）。
 //
 //  为什么要压而不是一直攒：每一轮都要把记得的东西发给模型，攒得越多请求越慢越贵，
 //  而且模型面对一长串旧对话反而抓不住重点。压的规则见 `InteractionSettings.Memory`。
@@ -38,10 +41,14 @@ nonisolated struct DiaryMemory: Codable, Equatable, Sendable {
     /// 用户同意把日记交给模型服务读的记录（见 `SharingConsent`）。nil = 还没同意或已撤回：一个请求都不发。
     /// 旧文件缺这个键时解码成 nil（见 `init(from:)`）。
     private(set) var sharingConsent: SharingConsent?
+    /// 当前主要语言（基础语言代码）。nil = 还没从你写的字里看出过。
+    private(set) var language: String?
 
-    /// 记下一轮对话。模型这一轮如果读出了称呼，也一起记下（太长的不收，见 `nameMaxCharacters`）。
-    mutating func record(_ turn: OracleTurn, name newName: String?) {
+    /// 记下一轮对话。模型这一轮如果读出了称呼，也一起记下（太长的不收，见 `nameMaxCharacters`）；
+    /// 这一轮写的字看得出语言，就换成它（画、看不清的那一轮传 nil，不动原来的）。
+    mutating func record(_ turn: OracleTurn, name newName: String?, language newLanguage: String? = nil) {
         turns.append(turn)
+        if let newLanguage { language = newLanguage }
         if let newName = newName?.trimmingCharacters(in: .whitespacesAndNewlines), !newName.isEmpty,
            newName.count <= InteractionSettings.Memory.nameMaxCharacters {
             name = newName
@@ -75,12 +82,12 @@ nonisolated struct DiaryMemory: Codable, Equatable, Sendable {
 }
 nonisolated extension DiaryMemory {
     private enum CodingKeys: String, CodingKey {
-        case name, summary, turns, identityRevealed, identityAsked, sharingConsent
+        case name, summary, turns, identityRevealed, identityAsked, sharingConsent, language
     }
     /// 自己写解码只为一件事：`identityRevealed`、`identityAsked`、`sharingConsent` 是后加的，K3 起存下的旧文件里没有这些键。
     /// 编译器合成的解码遇到缺键会抛错，那会让「读不出来」挡住用户原有的称呼和对话
     /// （`SoulMemory` 读坏了就不再写，等于这份记忆从此停住）。缺这个键 = 还没报过名字 / 还没同意，这是真实的旧状态，不是兜底。
-    /// 其余三个键照合成版的规矩：`turns` 必须在，`name`/`summary` 可缺。编码仍由编译器按 `CodingKeys` 合成。
+    /// 其余键照合成版的规矩：`turns` 必须在，`name`/`summary`/`language` 可缺（`language` 是 2026-12-16 加的可选项）。编码仍由编译器按 `CodingKeys` 合成。
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         name = try container.decodeIfPresent(String.self, forKey: .name)
@@ -89,6 +96,7 @@ nonisolated extension DiaryMemory {
         identityRevealed = try container.decodeIfPresent(Bool.self, forKey: .identityRevealed) ?? false
         identityAsked = try container.decodeIfPresent(Bool.self, forKey: .identityAsked) ?? false
         sharingConsent = try container.decodeIfPresent(SharingConsent.self, forKey: .sharingConsent)
+        language = try container.decodeIfPresent(String.self, forKey: .language)
     }
 }
 

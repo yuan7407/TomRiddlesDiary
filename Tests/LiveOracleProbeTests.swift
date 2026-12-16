@@ -22,6 +22,7 @@
 //  2026-12-16（converge 评审）：涂鸦实测抽成 `probeDoodle`，用最终的 system prompt（含主题段与小画清单）重跑；
 //  另加 `testDoodleWithGarbledDeviceText`：同一张云雨图，手机识别给了一串乱码字，记录写到 `B-doodle-garbled.md`。
 //  记录里多写主题与小画两行，看画一团雨云时模型会不会顺带选「雨」。
+//  同日加 `testDoodleAnsweredInTheDefaultLanguage`：请求带「画的那一轮用英文回」，记录写到 `B-doodle-default-en.md`。
 //
 import Foundation
 import PencilKit
@@ -76,8 +77,15 @@ nonisolated final class LiveOracleProbeTests: XCTestCase {
         try await probeDoodle(deviceText: "cs 1//1/ ///", title: "R4 实测：识别器给了乱码字时还认不认得出画", file: "B-doodle-garbled.md")
     }
 
+    /// 画的那一轮、默认回复语言是英文（系统是英文、还没记住过语言）：看他会不会照请求里那句用英文回一幅画（2026-12-16）。
     @MainActor
-    private func probeDoodle(deviceText: String, title: String, file: String) async throws {
+    func testDoodleAnsweredInTheDefaultLanguage() async throws {
+        try await probeDoodle(deviceText: "", title: "实测：画的那一轮按默认回复语言（英文）回", file: "B-doodle-default-en.md",
+                              drawingLanguage: "en")
+    }
+
+    @MainActor
+    private func probeDoodle(deviceText: String, title: String, file: String, drawingLanguage: String? = nil) async throws {
         guard environment["LIVE_ORACLE"] == "1" else {
             throw XCTSkip("真实 provider 实测默认跳过；设 TEST_RUNNER_LIVE_ORACLE=1 才发请求（会花 API 额度）")
         }
@@ -97,7 +105,8 @@ nonisolated final class LiveOracleProbeTests: XCTestCase {
             glyphHeight: HandwritingFeel.referenceGlyphHeightInPoints,
             thresholds: BookFeel.writingManner
         )
-        let request = OracleRequest(text: deviceText, strokeCount: drawing.strokes.count, manner: manner, handwriting: snapshot.png)
+        let request = OracleRequest(text: deviceText, strokeCount: drawing.strokes.count, manner: manner, handwriting: snapshot.png,
+                                    drawingLanguage: drawingLanguage)
         let requestText = request.userContent(text: deviceText)
 
         let transport = RecordingTransport(base: URLSessionOracleTransport(timeout: InteractionSettings.oracleRequest.timeout))

@@ -104,10 +104,13 @@ nonisolated struct OracleRequest: Equatable, Sendable {
     /// 人设据此分辨第一次和第二次：没有这一行就还不报名字，有了才报。已经报过名字时不再带（见 `userContent`）。
     let identityAsked: Bool
 
+    /// 这一轮如果是画或看不清，他用哪种语言回（语言代码，2026-12-16 用户定）。
+    /// 页面模型给的是：记住的当前主要语言，没有就是默认回复语言（系统语言或手选的界面语言）。nil = 不说。
+    let drawingLanguage: String?
     /// 除了文字和笔数，其余都有默认值，原来只传文字和笔数的调用处不用改。
     init(text: String, strokeCount: Int, manner: WritingManner? = nil, handwriting: Data? = nil,
          history: [OracleTurn] = [], opening: String? = nil, name: String? = nil, summary: String? = nil,
-         identityRevealed: Bool = false, identityAsked: Bool = false) {
+         identityRevealed: Bool = false, identityAsked: Bool = false, drawingLanguage: String? = nil) {
         self.text = text
         self.strokeCount = strokeCount
         self.manner = manner
@@ -118,6 +121,7 @@ nonisolated struct OracleRequest: Equatable, Sendable {
         self.summary = summary
         self.identityRevealed = identityRevealed
         self.identityAsked = identityAsked
+        self.drawingLanguage = drawingLanguage
     }
 
     /// 「你以前已经告诉过他你是谁」那一行。只说事实，不重复名字：名字怎么说、什么时候说，人设里写着。
@@ -163,6 +167,10 @@ nonisolated struct OracleRequest: Equatable, Sendable {
         // 有图时这串字母可能是画被认成的乱码，只说「是英文字才用英文」（2026-12-16，见 `WrittenLanguage` 文件头）。
         if WrittenLanguage.of(trimmed) == .english {
             lines.append(handwriting == nil ? WrittenLanguage.englishOnlyNote : WrittenLanguage.englishIfWritingNote)
+        }
+        // 有图就可能是画：画没有可跟的语言，明说这一轮是画时用哪种语言（2026-12-16 用户定，见 `WrittenLanguage` 文件头）。
+        if handwriting != nil, let name = drawingLanguage.flatMap(WrittenLanguage.displayName(ofLanguageCode:)) {
+            lines.append(WrittenLanguage.drawingLanguageNote(name))
         }
         // 下笔的样子只在不寻常时才说（见 `WritingManner.isWorthMentioning`）。
         if let manner, manner.isWorthMentioning { lines.append(manner.sentenceForSoul) }
