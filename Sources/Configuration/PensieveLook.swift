@@ -3,7 +3,7 @@
 //  模块：Configuration（集中配置，被 Oracle 的主题解析与界面层读取，不被 StrokeEngine 依赖）
 //
 //  文件职责：冥想盆（计划 Q 组，2026-12-15 用户定，决策 96、98）的全部常量与文案的唯一定义处：
-//  主题清单、左下角按钮的大小与位置、吸入动画、翻看页的字号与墨色、删除的按住时长、语言项。
+//  主题清单、左下角按钮的大小与位置、吸入动画、翻看页的字号与墨色、删除的按住时长、语言项与声音项。
 //
 //  数值从哪来：**全部未经验证**。网页原型里没有冥想盆，这些是 2026-12-15 照用户的描述（浅石盆、银白像液体又像气体、
 //  点了有吸入动画、全部手绘）定的起点。验证办法统一是：看 `.agents/tasks/<运行目录>/previews/D-*.png`，
@@ -164,9 +164,13 @@ nonisolated enum PensieveLook {
     static let languageSimplifiedChinese = "简体中文"
     static let languageEnglish = "English"
     static var languageTakesEffectLater: String { String(localized: "下次打开时生效。") }
+    /// 声音开关（决策 100）：和语言同一页、同一种样子。点了当场生效，不印「下次打开时生效」。
+    static var soundTitle: String { String(localized: "声音") }
+    static var soundOn: String { String(localized: "开着") }
+    static var soundOff: String { String(localized: "关着") }
     static var eraseEntry: String { String(localized: "删除全部日记") }
     static var eraseExplanation: String {
-        String(localized: "会删掉：所有日记页、他记得的称呼和事、冥想盆里的全部对话、加密用的钥匙、语言选择。删了不能恢复，本子会回到第一次打开的样子。")
+        String(localized: "会删掉：所有日记页、他记得的称呼和事、冥想盆里的全部对话、加密用的钥匙、语言选择、声音开关。删了不能恢复，本子会回到第一次打开的样子。")
     }
     static var eraseHoldWord: String { String(localized: "全部删掉") }
     static var eraseHoldHint: String { String(localized: "按住上面这几个字，墨线画满才删；中途松手就不删。") }

@@ -149,7 +149,7 @@ nonisolated final class PensievePreviewTests: XCTestCase {
         let columns = innerColumns
         let made = try book(columns: columns)
         let view = ZStack(alignment: .topLeading) {
-            PensieveLeaves(spread: inner, columns: columns, book: made, screen: 0, language: .system)
+            PensieveLeaves(spread: inner, columns: columns, book: made, screen: 0, language: .system, soundOn: true)
             button(inner, safe: innerSafe)
         }
         let pixels = try render(view, size: CGSize(width: 951, height: 669), name: "D-pensieve-browse-spread.png")
@@ -161,7 +161,7 @@ nonisolated final class PensievePreviewTests: XCTestCase {
         let columns = [outerColumn]
         let made = try book(columns: columns)
         let view = ZStack(alignment: .topLeading) {
-            PensieveLeaves(spread: outer, columns: columns, book: made, screen: 1, language: .system)
+            PensieveLeaves(spread: outer, columns: columns, book: made, screen: 1, language: .system, soundOn: true)
             button(outer, safe: outerSafe)
         }
         let pixels = try render(view, size: CGSize(width: 466, height: 678), name: "D-pensieve-browse-single.png")
@@ -174,7 +174,7 @@ nonisolated final class PensievePreviewTests: XCTestCase {
         let made = try book(columns: columns)
         let lastScreen = PensieveView.screenCount(made.pages.count, perScreen: columns.count) - 1
         let view = ZStack(alignment: .topLeading) {
-            PensieveLeaves(spread: inner, columns: columns, book: made, screen: lastScreen, language: .simplifiedChinese,
+            PensieveLeaves(spread: inner, columns: columns, book: made, screen: lastScreen, language: .simplifiedChinese, soundOn: true,
                            notices: [PensieveLook.languageTakesEffectLater])
             button(inner, safe: innerSafe)
         }

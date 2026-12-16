@@ -56,6 +56,10 @@
 //  （`CoverState.opensBook`，先问再改封面状态）；翻页跟着 `pageTurnCount` 和半合着翻旧页响；
 //  你写字的沙沙声来自画布的 `onPenMotion`，他写字的沙沙声和触感在同一处开停。改动都贴着原有的触感和封面那几行，
 //  因为冥想盆分支会大改这个 body，贴着原处合并时最好认。
+//  2026-12-17 接上冥想盆合入时的声音待办：点盆开始吸入 / 吐出时播盆的开合声（`togglePensieve`）；
+//  这一轮回应带小画时播小画的铃音（`model.vignette` 变成非 nil，和回应同时开写）；
+//  冥想盆最后一页的「声音 开着 / 关着」绑到 `sound.isEnabled` / `sound.setEnabled(_:)`；删除全部日记前先把声音放回默认，
+//  再由 `DiaryEraser` 删掉那个键，回到第一次打开的样子。
 //
 //  冥想盆（计划 Q 组，2026-12-15，决策 96、98）：纸上唯一的按钮在左下角的页边距里（决策 20 的用户例外）。
 //  点它，纸连同上面的字朝盆缩进去（`PensieveSuction`），翻看界面（`PensieveView`）盖住整张纸、接住全部手势；
@@ -282,6 +286,7 @@ struct DiaryPageView: View {
                                 AppLanguage.save(chosen, to: .standard)
                                 languageChanged = true
                             }),
+                            soundOn: Binding(get: { sound.isEnabled }, set: { sound.setEnabled($0) }),
                             languageChanged: languageChanged,
                             onErase: {
                                 eraseEverything(spread: spread, size: geometry.size, insets: insets, safe: screen.safeAreaInsets)
@@ -313,6 +318,8 @@ struct DiaryPageView: View {
                 // 翻页的声音：写满自动翻页，和半合着翻旧页（离开半合着时 `browsing` 先被清掉、姿态后变，所以不响）。
                 .onChange(of: model.pageTurnCount) { sound.play(.pageTurn) }
                 .onChange(of: model.browsing) { if posture == .ajar { sound.play(.pageTurn) } }
+                // 小画的铃音：这一轮回应带小画时，和回应同一刻响（小画是回应的最后几笔，铃音先于它浮现）。
+                .onChange(of: model.vignette) { _, vignette in if vignette != nil { sound.play(.vignette) } }
                 .onAppear { reportPageArea(geometry.size, insets: insets, safeTop: screen.safeAreaInsets.top) }
                 .onChange(of: geometry.size) { _, new in
                     reportPageArea(new, insets: pageInsets(new, safe: screen.safeAreaInsets), safeTop: screen.safeAreaInsets.top)
@@ -475,6 +482,8 @@ struct DiaryPageView: View {
     /// 点了一下盆：开着就关、关着就开（正在过渡时不理，规则在 `PensieveCurtain`）。
     private func togglePensieve() {
         guard curtain.toggle() else { return }
+        // 盆的开合声和吸入 / 吐出动画同时起；合上那声的「噗」排在 `PensieveLook.closeDuration`，纸落回原处那一刻（`SoundFeel.pensieveClose`）。
+        sound.play(curtain.suctionTarget > 0 ? .pensieveOpen : .pensieveClose)
         // 冥想盆开着时他的回应先不写（2026-12-16 用户选 B）：一开始吸入就告诉页面模型；完全关上、纸露出来以后再让它写。
         if curtain.state == .opening { model.pensieveOpened() }
         let duration = curtain.suctionTarget > 0 ? PensieveLook.openDuration : PensieveLook.closeDuration
@@ -501,6 +510,8 @@ struct DiaryPageView: View {
     /// 有没删掉的就在纸上如实印出来，不说「删干净了」。
     private func eraseEverything(spread: SpreadGeometry, size: CGSize, insets: EdgeInsets, safe: EdgeInsets) {
         model.retire()
+        // 声音放回默认要在删之前：`setEnabled` 会把值存下来，删的那一步再把这个键删掉，下次启动按默认读。
+        sound.setEnabled(SoundFeel.enabledByDefault)
         let failed: [String]
         do {
             failed = try DiaryEraser.onDevice().erase().failures.map(\.label)

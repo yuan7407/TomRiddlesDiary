@@ -8,6 +8,7 @@
 //    外屏与 iPhone 17 取常见的刘海屏值（上 59/62、下 34），未在真机上量。
 //  · 翻看页的墨越出栏，就会写到书脊里或屏幕外；长历史要分页，不能把字挤成一团。
 //  2026-12-16 合进上架就绪：测试宿主默认英文，主题标题按 `title(forTopic:)` 取译文再查，英文的空盆那句可能拆到下一页。
+//  2026-12-17：最后一页多了声音开着 / 关着两项（决策 100 的开关界面），排在语言后面、删除上面，同一页放得下。
 //
 import XCTest
 @testable import TomRiddlesDiary
@@ -157,14 +158,17 @@ nonisolated final class PensieveTests: XCTestCase {
         XCTAssertEqual(written.joined(), summary, "拆页时丢了字")
     }
 
-    func testLastPageHoldsLanguagesAndEraseAtTheBottom() throws {
+    func testLastPageHoldsLanguagesSoundAndEraseAtTheBottom() throws {
         let last = try XCTUnwrap(book().pages.last)
         let actions = last.targets.map(\.action)
-        XCTAssertEqual(actions, [.language(.system), .language(.simplifiedChinese), .language(.english), .erase])
+        XCTAssertEqual(actions, [.language(.system), .language(.simplifiedChinese), .language(.english),
+                                 .sound(true), .sound(false), .erase])
+        XCTAssertTrue(last.texts.contains(PensieveLook.soundTitle), "声音那一节要有标题")
         let erase = try XCTUnwrap(last.targets.last)
         XCTAssertEqual(erase.region.bottom, column.height, accuracy: 0.5, "「删除全部日记」贴着栏底")
-        let languages = last.targets.dropLast().map(\.region)
-        XCTAssertTrue(languages.allSatisfy { !$0.intersects(erase.region) })
+        let options = last.targets.dropLast().map(\.region)
+        XCTAssertTrue(options.allSatisfy { !$0.intersects(erase.region) })
+        XCTAssertTrue(zip(options, options.dropFirst()).allSatisfy { $0.bottom <= $1.top }, "选项一行一行往下，不叠在一起")
     }
 
     // MARK: 盆的数据

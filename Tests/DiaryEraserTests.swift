@@ -5,6 +5,7 @@
 //  为什么测这些：删除是不能撤回的一步，删漏了用户以为删干净了（隐私问题），删错了是真的丢东西。
 //  所以这里在临时目录里把每一样落盘的东西都造出来、真删一遍，再逐项确认不在了、重开是空的；
 //  删不掉的那一项必须如实出现在报告里。
+//  2026-12-17：声音开关（`SoundPreference.key`）有了界面，加进清单，这里造出来、删掉、核对回到默认。
 //
 //  钥匙：删除流程用内存里的假钥匙仓跑（`KeyBox`，删了就真没了）；真钥匙串另有一条
 //  （`testRealKeychainKeyIsDeletedAndCannotBeFoundAgain`，随机 service，绝不碰用户真的那把）。
@@ -61,13 +62,14 @@ nonisolated final class DiaryEraserTests: XCTestCase {
         try FileManager.default.createDirectory(at: diagnosticsURL, withIntermediateDirectories: true)
         try Data([0x89, 0x50, 0x4E, 0x47]).write(to: diagnosticsURL.appendingPathComponent("round-0.png"))
         AppLanguage.save(.english, to: defaults)
+        SoundPreference.save(!SoundFeel.enabledByDefault, to: defaults)
         XCTAssertNotNil(try keychain.loadKey())
         for url in [memoryURL, archiveURL, diagnosticsURL] { XCTAssertTrue(FileManager.default.fileExists(atPath: url.path)) }
     }
 
     private func eraser(keys: MemoryKeyStore? = nil, extraFiles: [URL] = []) -> DiaryEraser {
         DiaryEraser(files: [memoryURL, archiveURL, diagnosticsURL] + extraFiles, keys: keys ?? keychain, defaults: defaults,
-                    defaultsKeys: [AppLanguage.selectionKey, AppLanguage.appleLanguagesKey])
+                    defaultsKeys: [AppLanguage.selectionKey, AppLanguage.appleLanguagesKey, SoundPreference.key])
     }
 
     @MainActor
@@ -75,7 +77,7 @@ nonisolated final class DiaryEraserTests: XCTestCase {
         try fillEverything()
         let report = eraser().erase()
         XCTAssertTrue(report.erasedEverything, "报告说有没删掉的：\(report.failures)")
-        XCTAssertEqual(report.items.count, 6, "三个文件、一把钥匙、两个键，每一项都要在报告里")
+        XCTAssertEqual(report.items.count, 7, "三个文件、一把钥匙、三个键，每一项都要在报告里")
         for url in [memoryURL, archiveURL, diagnosticsURL] {
             XCTAssertFalse(FileManager.default.fileExists(atPath: url.path), "\(url.lastPathComponent) 还在")
         }
@@ -83,6 +85,8 @@ nonisolated final class DiaryEraserTests: XCTestCase {
         XCTAssertNil(defaults.string(forKey: AppLanguage.selectionKey))
         XCTAssertNil(defaults.persistentDomain(forName: suiteName)?[AppLanguage.appleLanguagesKey], "本 App 自己的 AppleLanguages 还在")
         XCTAssertEqual(AppLanguage.load(from: defaults), .system)
+        XCTAssertNil(defaults.object(forKey: SoundPreference.key), "声音开关的键还在")
+        XCTAssertEqual(SoundPreference.load(from: defaults, default: SoundFeel.enabledByDefault), SoundFeel.enabledByDefault)
 
         // 删完重开：读同样的路径，是空的，也不算出了问题（文件不存在 = 第一次用）。
         let memory = SoulMemory(vault: MemoryVault(fileURL: memoryURL, keys: keychain))
@@ -152,7 +156,7 @@ nonisolated final class DiaryEraserTests: XCTestCase {
         let production = try DiaryEraser.onDevice()
         XCTAssertEqual(Set(production.files.map(\.lastPathComponent)),
                        [InteractionSettings.Memory.fileName, InteractionSettings.Memory.archiveFileName, DiaryEraser.diagnosticsFolderName])
-        XCTAssertEqual(Set(production.defaultsKeys), [AppLanguage.selectionKey, AppLanguage.appleLanguagesKey])
+        XCTAssertEqual(Set(production.defaultsKeys), [AppLanguage.selectionKey, AppLanguage.appleLanguagesKey, SoundPreference.key])
         let keys = try XCTUnwrap(production.keys as? KeychainMemoryKeyStore)
         XCTAssertEqual(keys.service, InteractionSettings.Memory.keychainService)
         XCTAssertEqual(keys.account, InteractionSettings.Memory.keychainAccount)

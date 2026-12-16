@@ -116,7 +116,8 @@ nonisolated enum SoundFeel {
     /// 未经真机验证：听着像两件分开的事就缩短，听不出那口气就加长。
     static let bookClosePuffLeadSeconds: Double = 0.15
     /// 冥想盆打开：一股往上旋的水声（300 Hz → 2.4 kHz，每秒打 6 个旋），中途浮起几点银光（E6、A6、D7）。
-    /// 合并 Pensieve 分支时要和 `PensieveLook` 的打开时长对齐。
+    /// 和吸入动画（`PensieveLook.openDuration` 0.9 秒）同时起：银光在吸到一小半时浮起，水声比动画多拖约 0.4 秒的尾巴，
+    /// 银雾散满后才淡掉（2026-12-17 合入时对过，没有要对齐的落点，所以不引用时长）。
     static let pensieveOpen = SoundRecipe(
         layers: [
             .noiseBand(.init(
@@ -135,18 +136,17 @@ nonisolated enum SoundFeel {
     )
 
     /// 冥想盆合上：漩涡往下沉（2.4 kHz → 250 Hz），最后水面「噗」的一下。
-    /// Pensieve 分支里合上（吸入）的动画是 `PensieveLook.closeDuration` = 0.7 秒（0.9 秒是 `openDuration`，打开用的）。
-    /// 这里的「噗」现在放在 0.95 秒，晚了 0.25 秒：合并时把它的 offset 改成引用 `PensieveLook.closeDuration`，漩涡时长跟着对。
+    /// 「噗」落在纸吐回原处那一刻：引用 `PensieveLook.closeDuration`（0.7 秒），漩涡也在那时收完（2026-12-17 合入时对齐，原先是 0.95 / 1.0 秒）。
     static let pensieveClose = SoundRecipe(
         layers: [
             .noiseBand(.init(
-                offsetSeconds: 0, durationSeconds: 1.0, attackSeconds: 0.2, releaseSeconds: 0.4,
+                offsetSeconds: 0, durationSeconds: PensieveLook.closeDuration, attackSeconds: 0.2, releaseSeconds: 0.4,
                 startHz: 2400, endHz: 250, q: 2.5,
                 swirlHz: 6, swirlDepthOctaves: 0.6,
                 gainDb: -4
             )),
             .thump(.init(
-                offsetSeconds: 0.95, startHz: 220, endHz: 110, decaySeconds: 0.09,
+                offsetSeconds: PensieveLook.closeDuration, startHz: 220, endHz: 110, decaySeconds: 0.09,
                 noiseLowpassHz: 600, noiseMix: 0.2, gainDb: -8
             )),
         ],

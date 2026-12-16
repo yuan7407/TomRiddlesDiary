@@ -5,7 +5,8 @@
 //  文件职责：冥想盆打开后的翻看界面——一张泛着银光的纸，他把记得的东西和你们的对话一页页手写在上面。
 //  · 对开时一屏两页（他那两栏，`ReplyComposer.facingColumns`），外屏一页；左右划翻页（往右划翻回前面，同半合翻旧页的方向）。
 //  · 他的字用 `HandwritingReplayView(.finished)`（干墨），你那句用 `InkImpression`（沉进纸里的褐墨）。
-//  · 最后一页：语言三项（当前项下面一道墨线）与「删除全部日记」——点它只翻出确认页（`PensieveEraseConfirm`），不会直接删。
+//  · 最后一页：语言三项、声音开着 / 关着（当前项下面一道墨线）与「删除全部日记」——点它只翻出确认页（`PensieveEraseConfirm`），不会直接删。
+//    声音点了当场生效（`DiaryPageView` 把绑定接到 `DiarySound.setEnabled(_:)`）；语言下次启动生效。
 //  · 记忆或历史读不出、有字写不出来：用印刷体如实印出来（印刷的是系统，`PrintedNotice`）。
 //
 //  ── 为什么不会和书写冲突 ──
@@ -28,6 +29,8 @@ struct PensieveView: View {
     /// 记忆、历史出了什么问题（印刷体）。空 = 好好的。
     let problems: [String]
     @Binding var language: AppLanguage
+    /// 声音开着没有（决策 100）。
+    @Binding var soundOn: Bool
     /// 这一次运行里改过语言没有：改过就印「下次打开时生效」。
     let languageChanged: Bool
     /// 两步确认都过了，真的删。
@@ -46,7 +49,7 @@ struct PensieveView: View {
         ZStack(alignment: .topLeading) {
             switch book {
             case .success(let book):
-                PensieveLeaves(spread: spread, columns: columns, book: book, screen: screen, language: language,
+                PensieveLeaves(spread: spread, columns: columns, book: book, screen: screen, language: language, soundOn: soundOn,
                                notices: problems + uncoveredNotice(book) + (languageChanged ? [PensieveLook.languageTakesEffectLater] : []),
                                onTarget: act)
             case .failure(let error):
@@ -101,6 +104,7 @@ struct PensieveView: View {
     private func act(_ action: PensieveTarget.Action) {
         switch action {
         case .language(let chosen): language = chosen
+        case .sound(let on): soundOn = on
         case .erase: withAnimation { confirmingErase = true }
         }
     }
@@ -118,6 +122,7 @@ struct PensieveLeaves: View {
     /// 第几屏（对开一屏两页）。
     let screen: Int
     let language: AppLanguage
+    let soundOn: Bool
     var notices: [String] = []
     var onTarget: (PensieveTarget.Action) -> Void = { _ in }
 
@@ -131,7 +136,8 @@ struct PensieveLeaves: View {
             ForEach(Array(columns.enumerated()), id: \.offset) { offset, column in
                 let index = screen * columns.count + offset
                 if book.pages.indices.contains(index) {
-                    PensievePageView(page: book.pages[index], column: column, language: language, onTarget: onTarget)
+                    PensievePageView(page: book.pages[index], column: column, language: language,
+                                     soundOn: soundOn, onTarget: onTarget)
                 }
             }
             if !notices.isEmpty {
@@ -151,6 +157,7 @@ struct PensievePageView: View {
     let page: PensievePage
     let column: PageRegion
     let language: AppLanguage
+    let soundOn: Bool
     let onTarget: (PensieveTarget.Action) -> Void
 
     var body: some View {
@@ -158,9 +165,9 @@ struct PensievePageView: View {
             InkImpression(polylines: page.yours, opacity: PensieveLook.yourInkOpacity, blur: 0)
             HandwritingReplayView(sequence: page.his, playback: .finished)
                 .allowsHitTesting(false)
-            // 当前语言下面一道墨线。
+            // 当前语言、当前声音开关下面各一道墨线。
             Canvas { context, _ in
-                for target in page.targets where target.action == .language(language) {
+                for target in page.targets where target.action == .language(language) || target.action == .sound(soundOn) {
                     let gap = PensieveLook.underlineGapInGlyphs * PensievePages.entryGlyph
                     let y = target.region.bottom + gap
                     var path = Path()
@@ -197,6 +204,8 @@ struct PensievePageView: View {
         case .language(.system): PensieveLook.languageFollowsSystem
         case .language(.simplifiedChinese): PensieveLook.languageSimplifiedChinese
         case .language(.english): PensieveLook.languageEnglish
+        case .sound(true): PensieveLook.soundTitle + " " + PensieveLook.soundOn
+        case .sound(false): PensieveLook.soundTitle + " " + PensieveLook.soundOff
         case .erase: PensieveLook.eraseEntry
         }
     }

@@ -7,7 +7,8 @@
 //  ── 排什么、按什么顺序 ──
 //  · 第一页「他记得的」：他叫你什么、「记得的事」（`DiaryMemory`）。
 //  · 之后按 `ConversationArchive.sections`：主题标题，每天一行日期（`ChineseNumerals.dateLine`），每一轮你那句（褐墨）与他那句。
-//  · 最后一页：语言三项，最底下一行「删除全部日记」（计划 Q4/Q5）。这几行是可以点的（`PensieveTarget`）。
+//  · 最后一页：语言三项、声音开着 / 关着两项（2026-12-17，决策 100 的开关界面），最底下一行「删除全部日记」（计划 Q4/Q5）。
+//    这几行是可以点的（`PensieveTarget`）。声音和语言用同一种样子：一节标题、几行选项、当前项下面一道墨线。
 //  全部是他的手写（用户要「全部手绘」）：他的字走 `GlyphStrokeLayout` + `ReplyComposer.hand(seed:)` 的手排 + `StrokePipeline` 手绘化，
 //  和他写在纸上的字同一套；你那句同样排成笔画，但用沉进纸里的褐墨画（`InkImpression`），一眼分得出谁说的。
 //
@@ -26,6 +27,8 @@ import Foundation
 nonisolated struct PensieveTarget: Equatable, Sendable {
     enum Action: Equatable, Sendable {
         case language(AppLanguage)
+        /// 声音开（true）或关（false）。点了当场生效，接 `DiarySound.setEnabled(_:)`。
+        case sound(Bool)
         case erase
     }
 
@@ -35,7 +38,7 @@ nonisolated struct PensieveTarget: Equatable, Sendable {
 
 /// 排好的一页（一栏）。
 nonisolated struct PensievePage: Equatable, Sendable {
-    /// 他的字：标题、日期、他记得的事、他回的话、语言项与删除项。手绘化过，坐标相对于栏左上角。
+    /// 他的字：标题、日期、他记得的事、他回的话、语言项、声音项与删除项。手绘化过，坐标相对于栏左上角。
     let his: StrokeSequence
     /// 你那句（褐墨压痕）。
     let yours: [Polyline]
@@ -98,7 +101,7 @@ nonisolated enum PensievePages {
                 }
             }
         }
-        // 最后一页：语言与删除。
+        // 最后一页：语言、声音与删除。
         blocks.append(Block(text: look.languageTitle, ink: .his, glyph: title, startsNewPage: true))
         let languages: [(AppLanguage, String)] = [
             (.system, look.languageFollowsSystem),
@@ -108,6 +111,11 @@ nonisolated enum PensievePages {
         for (language, text) in languages {
             blocks.append(Block(text: text, ink: .his, glyph: entry, gapInGlyphs: look.optionGapInGlyphs,
                                 target: .language(language), splittable: false))
+        }
+        blocks.append(Block(text: look.soundTitle, ink: .his, glyph: title, gapInGlyphs: look.sectionGapInGlyphs))
+        for (on, text) in [(true, look.soundOn), (false, look.soundOff)] {
+            blocks.append(Block(text: text, ink: .his, glyph: entry, gapInGlyphs: look.optionGapInGlyphs,
+                                target: .sound(on), splittable: false))
         }
         blocks.append(Block(text: look.eraseEntry, ink: .his, glyph: entry, target: .erase, splittable: false,
                             anchoredToBottom: true))

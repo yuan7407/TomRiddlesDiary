@@ -15,7 +15,8 @@
 //  · Application Support 下的 `soul-memory.sealed`（他记得的东西）与 `soul-archive.sealed`（冥想盆对话历史）；
 //  · Documents 下的 `diagnostics/`（DEBUG 存的每轮笔迹图，Release 里不会有，删一个不存在的文件夹算已删）；
 //  · 钥匙串里那把加密钥匙；
-//  · 语言选择键与本 App 的 `AppleLanguages`。
+//  · 语言选择键与本 App 的 `AppleLanguages`；
+//  · 声音开关键（`SoundPreference.key`，2026-12-17 冥想盆接上开关时加）。
 //  日记页本身不落盘（只在内存里），由界面换掉整个 `DiaryPageModel` 丢掉。
 //
 import Foundation
@@ -71,7 +72,7 @@ nonisolated struct DiaryEraser: Sendable {
             files: files,
             keys: KeychainMemoryKeyStore(),
             defaults: .standard,
-            defaultsKeys: [AppLanguage.selectionKey, AppLanguage.appleLanguagesKey]
+            defaultsKeys: [AppLanguage.selectionKey, AppLanguage.appleLanguagesKey, SoundPreference.key]
         )
     }
 

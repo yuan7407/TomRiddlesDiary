@@ -2,6 +2,7 @@
 //  ReplyLanguageTests.swift
 //  测试目标：他回话用哪种语言（2026-12-16 用户定，规则全文见 `WrittenLanguage` 文件头）——
 //  写了字跟着字走；画或看不清的那一轮用记住的「当前主要语言」，没记住过用默认回复语言（系统语言，手选过界面语言就用手选的）。
+//  2026-12-17 用户定：默认回复语言在中英以外时改用英文（字形表只有汉字和英文字母），`testDefault…` 跟着改。
 //
 //  为什么测这些：语言错了用户当场看得见，但错在哪一环（没记住、默认取错、请求里没说）从纸上分不出来，
 //  所以每一环单独守着：认语言、默认语言、记进记忆（老文件照读）、请求里那一句、页面模型把哪一种发出去。
@@ -25,12 +26,15 @@ nonisolated final class ReplyLanguageTests: XCTestCase {
         let suite = "TomRiddlesDiary.tests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        XCTAssertEqual(ReplyLanguage.deviceDefault(defaults: defaults, preferred: ["fr-FR", "en-US"]), "fr", "系统是法语就默认法语")
+        XCTAssertEqual(ReplyLanguage.deviceDefault(defaults: defaults, preferred: ["fr-FR", "zh-Hans-CN"]), "en",
+                       "系统是法语：纸上写不出法语的字，默认改用英文（不往系统语言顺序里的下一种找）")
         XCTAssertEqual(ReplyLanguage.deviceDefault(defaults: defaults, preferred: ["zh-Hans-CN"]), "zh")
         AppLanguage.save(.english, to: defaults)
         XCTAssertEqual(ReplyLanguage.deviceDefault(defaults: defaults, preferred: ["zh-Hans-CN"]), "en", "手选的界面语言优先")
         AppLanguage.save(.system, to: defaults)
-        XCTAssertEqual(ReplyLanguage.deviceDefault(defaults: defaults, preferred: ["ja-JP"]), "ja")
+        XCTAssertEqual(ReplyLanguage.deviceDefault(defaults: defaults, preferred: ["ja-JP"]), "en", "日语同样改用英文")
+        XCTAssertEqual(ReplyLanguage.deviceDefault(defaults: defaults, preferred: ["en-GB"]), "en")
+        XCTAssertNil(ReplyLanguage.deviceDefault(defaults: defaults, preferred: []), "说不出系统语言就不编")
     }
 
     // MARK: 记进记忆

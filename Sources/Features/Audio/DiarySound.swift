@@ -2,7 +2,7 @@
 //  DiarySound.swift
 //  模块：Features/Audio（播放层；依赖 AVFoundation。只有这个目录碰 AVFoundation）
 //
-//  文件职责：日记本的全部声音——翻开、合上、翻页（以及冥想盆和小画的音效，等冥想盆合入后接），
+//  文件职责：日记本的全部声音——翻开、合上、翻页、冥想盆的开合与小画的铃音，
 //  你写字时跟着笔速走的擦纸声，他逐笔写字时和笔画同步的擦纸声，还有隐约的背景乐。
 //  合成在 `Sources/Sound`（纯逻辑），参数在 `SoundFeel`；这里只管播放、混音和系统事件。
 //
@@ -16,9 +16,8 @@
 //  声音不是信息的唯一通道——他写的字在纸上，翻页看得见。引擎起不来、被系统收回、
 //  会话被打断，都不是用户需要处理的事，所以不提示；DEBUG 里打一行 `[声音]`，免得调的时候以为代码没跑。
 //
-//  开关的钩子：`setEnabled(_:)` 存进 `SoundPreference`，关掉时整个引擎停下。
-//  这条分支上还没有放开关的地方（冥想盆的设置页在另一条分支，纸上不放控件，决策 20）；
-//  合入时把那一页的 Toggle 绑到 `isEnabled` / `setEnabled(_:)` 即可（决策 100 的合入待办）。
+//  开关：`setEnabled(_:)` 存进 `SoundPreference`，关掉时整个引擎停下。界面在冥想盆最后一页的「声音 开着 / 关着」
+//  （2026-12-17 接上；纸上不放控件，决策 20），`DiaryPageView` 把那两行绑到 `isEnabled` / `setEnabled(_:)`。
 //
 //  他的笔声怎么和笔画对齐：音轨由回应的笔画算出来（`PenScratch.track`，和 `HapticScore`、
 //  `StrokeReplayTimeline` 用同一种时钟累加）。整条一次算完才开播的话，算的那段时间里写下的头几笔是哑的
@@ -289,6 +288,10 @@ final class DiarySound {
 
     // MARK: 他的笔声
     private func scheduleCurrentReply() {
+        // 先停掉上一份还在算的：`resume()`（回到前台、重新打开声音）会在第一段还没算好、播放器还没开播时再排一份，
+        // 两份循环拿着同一个代号都能过下面那道检查，后面每段都会排两遍，笔声越来越落后于笔画（sound 分支第二轮审阅）。
+        // 取消后旧循环算完那一段会在 `Task.isCancelled` 那一眼上丢掉。
+        replyRender?.cancel()
         guard let reply = currentReply, ensureEngineRunning() else { return }
         let generation = replyGeneration
         let sampleRate = SoundFeel.sampleRate

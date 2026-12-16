@@ -104,6 +104,18 @@ nonisolated enum InteractionSettings {
     static let pageCommitCheckInterval: Duration = .milliseconds(100)
 
     // MARK: 问魂的请求参数（计划 E6d）
+    /// 默认回复语言写不写得出来（2026-12-17 用户定：「先按 1 上架，以后再按 2 逐步补语言」）。
+    ///
+    /// 方案 1：默认回复语言（系统语言或冥想盆里手选的界面语言）不在 `writable` 里时，改用 `fallback`。
+    /// 他的字是一笔一笔按字形表写出来的，表里只有汉字（makemeahanzi 的笔顺）和 ASCII 字母数字标点（`PrototypeGlyphs`），
+    /// 系统是法语、日语时照系统语言回，纸上会缺字。方案 2（以后）：给某种语言补上字形，再把它的代码加进 `writable`。
+    /// 只管默认那一环：你写了字跟着你写的语言走、记住的当前主要语言照用，规则见 `WrittenLanguage` 文件头。
+    enum ReplyLanguages {
+        /// 字形表写得出来的语言（基础语言代码，`ReplyLanguage.baseCode` 的写法）。
+        static let writable: Set<String> = ["zh", "en"]
+        /// 默认回复语言写不出来时改用的那一种。英文：字母全在字形表里，而且是中英两种里更通用的。
+        static let fallback = "en"
+    }
 
     /// 他记得的事（计划 K 组，决策 84、86）。
     ///
