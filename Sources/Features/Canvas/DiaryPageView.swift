@@ -68,6 +68,10 @@
 //  「删除全部日记」在冥想盆最底下（两步确认），真正删的顺序在 `eraseEverything`。
 //  2026-12-16：冥想盆开着时成页照常、请求照常，但他的回应等你关上冥想盆才开始写（用户选 B，见 `togglePensieve`）。
 //
+//  2026-12-17 App Store 截图演示（只在 DEBUG）：启动参数 `-ScreenshotDemo <场景>` 时页面模型换成演示那一份
+//  （`makeModel`）、纸上不印两行 DEBUG 字样、除同意书外不开场，由 `ScreenshotDemo.run` 演到该截的那一刻。
+//  没带这个参数时一切照旧。
+//
 
 import PencilKit
 import SwiftUI
@@ -75,10 +79,7 @@ import SwiftUI
 struct DiaryPageView: View {
     // 魂写字用带节奏、带笔法、按意思换行的那一套装配（`ReplyComposer.forSoul()`）。
     // 在这里换而不是改 `DiaryPageModel` 的默认值：模型的测试守的是状态机，不该跟着手感一起变期望值。
-    @State private var model = DiaryPageModel(
-        composer: .forSoul(), memory: .onDevice(), reminder: WritingReminder(center: SystemReminderCenter()),
-        archive: .onDevice()
-    )
+    @State private var model = DiaryPageView.makeModel()
     /// 换过几次模型（「删除全部日记」后整个换掉）。开场白按它重新开口。
     @State private var modelGeneration = 0
     /// 冥想盆开着还是关着（计划 Q2），和吸入动画此刻的进度。
@@ -104,6 +105,18 @@ struct DiaryPageView: View {
     /// 翻书、写字、背景乐（决策 100）。声音开关的钩子是 `sound.setEnabled(_:)`。
     @State private var sound = DiarySound()
     @Environment(\.scenePhase) private var scenePhase
+
+    /// 启动时的页面模型：本机的加密记忆、对话历史和每日提醒。
+    /// DEBUG 带 `-ScreenshotDemo <场景>` 启动时换成截图演示的那一份（只在内存里，见 `ScreenshotDemo`）。
+    private static func makeModel() -> DiaryPageModel {
+        #if DEBUG
+        if let scene = ScreenshotDemo.scene { return ScreenshotDemo.makeModel(for: scene) }
+        #endif
+        return DiaryPageModel(
+            composer: .forSoul(), memory: .onDevice(), reminder: WritingReminder(center: SystemReminderCenter()),
+            archive: .onDevice()
+        )
+    }
 
     /// 开场白（他的话，在 Persona.json）。读一次就够：人设在一次运行里不会变。
     private static let opening = OracleAssembly.bundledPersona()?.opening
@@ -194,7 +207,8 @@ struct DiaryPageView: View {
                         #if DEBUG
                         // R0 识别诊断 + 记忆（K）：这一轮交了几笔、手机认出什么、他读到什么；他记得什么。只在 DEBUG。
                         // 放在页顶日期下面：页脚是「他读到的是」那一行，放在下面会叠在一起（2026-11-18 真机截图）。
-                        if let line = model.diagnosis?.line {
+                        // 截图演示（`ScreenshotDemo`）开着时不印：上架截图不能带 DEBUG 字样。
+                        if ScreenshotDemo.scene == nil, let line = model.diagnosis?.line {
                             Text(line + "\n" + model.memory.debugLine)
                                 .font(.system(size: 10, design: .monospaced))
                                 .foregroundStyle(.red.opacity(0.7))
@@ -227,7 +241,8 @@ struct DiaryPageView: View {
                         // 拿着 App 测的人分不清「模型很傻」和「这根本不是模型」。
                         //
                         // 只在 DEBUG。Release 里没有 provider，走的是上面那条诚实提示。
-                        if model.soulSaysCannedThings, !model.settledReplies.isEmpty || model.reply != nil {
+                        // 截图演示开着时不印（理由见 `ScreenshotDemo` 文件头）：演示的假魂照实报自己是写死的，这里只是不印到截图上。
+                        if model.soulSaysCannedThings, ScreenshotDemo.scene == nil, !model.settledReplies.isEmpty || model.reply != nil {
                             pageNotice(
                                 "⚠️ DEBUG：上面那段字是写死的假回应，它不读你写的内容。真正的魂还没接上（计划 E6d，要 API key）。",
                                 insets: noticeInsets(insets, spread: spread, size: geometry.size),
@@ -351,6 +366,10 @@ struct DiaryPageView: View {
                 // 还没同意时他先写同意书，由模型决定（上架就绪）：人设读不出来时同意书照样写，所以这里不因开场白缺失就返回。
                 .task(id: openingReady ? modelGeneration : -1) {
                     guard openingReady, !model.openingShown else { return }
+                    #if DEBUG
+                    // 截图演示除了同意书那一张都不开场：开场白只有中文，英文那套会印出中文（见 `ScreenshotDemo` 文件头）。
+                    if let scene = ScreenshotDemo.scene, scene != .consent { return }
+                    #endif
                     let hour = Calendar.current.component(.hour, from: Date())
                     let lines = Self.opening.flatMap { $0.lines(hour: hour, name: model.memory.remembered.name) }
                     await model.openBook(lines: lines, spreadHeight: geometry.size.height)
@@ -389,6 +408,11 @@ struct DiaryPageView: View {
             togglePensieve()
             try? await Task.sleep(for: .seconds(4))
             togglePensieve()
+        }
+        // 拍 App Store 截图（2026-12-17）：启动参数 -ScreenshotDemo <场景>，演到该截的那一刻写标记文件。见 `ScreenshotDemo`。
+        .task {
+            guard let scene = ScreenshotDemo.scene else { return }
+            await ScreenshotDemo.run(scene, model: model, openCover: { cover.opened() }, togglePensieve: { togglePensieve() })
         }
         #endif
         // 切到后台、锁屏：回来时是封面（用户 2026-11-18 定）。

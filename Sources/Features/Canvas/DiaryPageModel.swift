@@ -454,6 +454,15 @@ final class DiaryPageModel {
         startCountdown()
     }
 
+    #if DEBUG
+    /// 只给截图演示用（`ScreenshotDemo`，Release 里没有）：把一份程序排出来的笔迹放上画布，像你刚写下的一样。
+    /// 只换画布上的笔迹，不起倒计时；要它成页，演示接着调 `strokeFinished`，从那里起走的是真路径。
+    func debugPlaceHandwriting(_ drawing: PKDrawing) {
+        book.current.drawing = drawing
+        drawingRevision += 1
+    }
+    #endif
+
     /// 悬停状态变化。只有支持悬停的硬件会调到这里。
     func hoverChanged(_ hovering: Bool) {
         isPencilHovering = hovering
