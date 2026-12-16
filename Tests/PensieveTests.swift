@@ -7,6 +7,7 @@
 //    三种屏幕（Duo 内屏、外屏、iPhone 17 竖屏）都要守住。安全区用各屏的典型值：Duo 内屏是实测（右 84、下 34），
 //    外屏与 iPhone 17 取常见的刘海屏值（上 59/62、下 34），未在真机上量。
 //  · 翻看页的墨越出栏，就会写到书脊里或屏幕外；长历史要分页，不能把字挤成一团。
+//  2026-12-16 合进上架就绪：测试宿主默认英文，主题标题按 `title(forTopic:)` 取译文再查，英文的空盆那句可能拆到下一页。
 //
 import XCTest
 @testable import TomRiddlesDiary
@@ -123,9 +124,11 @@ nonisolated final class PensieveTests: XCTestCase {
         XCTAssertTrue(first.texts.contains(PensieveLook.nameLine("Harry")))
         XCTAssertTrue(first.texts.contains("他养了一只猫，最近睡得不好。"))
         XCTAssertFalse(first.his.strokes.isEmpty)
-        let empty = try XCTUnwrap(book(name: nil, summary: nil, rounds: 0).pages.first)
+        let emptyBook = try book(name: nil, summary: nil, rounds: 0)
+        let empty = try XCTUnwrap(emptyBook.pages.first)
         XCTAssertTrue(empty.texts.contains(PensieveLook.noNameLine), "不知道称呼时如实说不知道")
-        XCTAssertTrue(empty.texts.contains(PensieveLook.emptyArchiveLine))
+        // 英文那句更长，可能拆到下一页接着写（测试宿主默认英文），所以按全书连起来查。
+        XCTAssertTrue(emptyBook.pages.flatMap(\.texts).joined().contains(PensieveLook.emptyArchiveLine))
     }
 
     func testLongHistorySpansManyPagesAndInkStaysInTheColumn() throws {
@@ -139,7 +142,9 @@ nonisolated final class PensieveTests: XCTestCase {
             if let box = PageRegion.covering(page.yours) { XCTAssertTrue(box.isContained(in: bounds), "第 \(index) 页你的墨越栏：\(box)") }
         }
         let allTexts = made.pages.flatMap(\.texts).joined()
-        for topic in PensieveLook.topics.prefix(3) { XCTAssertTrue(allTexts.contains(topic), "少了「\(topic)」这一节") }
+        for topic in PensieveLook.topics.prefix(3) {
+            XCTAssertTrue(allTexts.contains(PensieveLook.title(forTopic: topic)), "少了「\(topic)」这一节")
+        }
         XCTAssertTrue(allTexts.contains(PensieveLook.drewLine("一朵云在下雨")), "画的那一轮要写成画了什么")
         XCTAssertTrue(made.uncoveredCharacters.isEmpty, "示例里没有写不出来的字：\(made.uncoveredCharacters)")
     }

@@ -3,7 +3,7 @@
 //  模块：Oracle（只许 import Foundation，门禁在管）
 //
 //  文件职责：真的把这一页的文字发出去，拿回魂说的一段话（计划 E6d）。
-//  2026-12-15（计划 Q1）：五行回答之后多一行「主题：」，解析好的主题原样透传到 `OracleReply.topic`。
+//  2026-12-15（计划 Q1）：七行回答之后多一行「主题：」，解析好的主题原样透传到 `OracleReply.topic`。
 //  2026-12-15（计划 V2）：再多一行「小画：」，模型选的标签原样透传到 `OracleReply.vignette`（画不画由页面模型门控）。
 //
 //  ── 为什么叫 ChatCompletions 而不是 DeepSeek ──

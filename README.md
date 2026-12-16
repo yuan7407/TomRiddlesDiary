@@ -94,7 +94,7 @@ xcodebuild -project TomRiddlesDiary.xcodeproj -scheme TomRiddlesDiary \
 bash scripts/repo_check.sh
 ```
 
-预期 `529 tests, 0 failures`（iPhone Duo 模拟器，2026-12-16 声音合入后；iPhone 17 上最后一次是 504 个时；其中 1 条默认跳过，见括号）与 `✓ 检查通过`（`PersonaLiveEvalTests` 默认跳过；要拿真模型测人设，在 xcodebuild 前加 `TEST_RUNNER_TOM_LIVE_EVAL=1`，会联网花钱）。
+预期 `608 tests, 0 failures` 与 `✓ 检查通过`（2026-12-16 声音与冥想盆都合入后实测：iPhone Duo 跳过 6 条，iPhone 17 跳过 10 条；跳过的是真钥匙串删除、27 才有的识别和两类真模型实测）。真模型实测默认跳过：测人设在 xcodebuild 前加 `TEST_RUNNER_TOM_LIVE_EVAL=1`（`PersonaLiveEvalTests`），测涂鸦与小画加 `TEST_RUNNER_LIVE_ORACLE=1`（`LiveOracleProbeTests`），都会联网花钱。
 
 模拟器能跑不等于体验通过：手感、书写节奏、触感、毫米换算和中文识别都必须 Duo 真机主观评审。
 

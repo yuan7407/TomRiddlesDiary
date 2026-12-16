@@ -9,8 +9,9 @@
 //  点了有吸入动画、全部手绘）定的起点。验证办法统一是：看 `.agents/tasks/<运行目录>/previews/D-*.png`，
 //  再在 Duo 真机上点开、关回、翻几页，太大太小、太快太慢就在这里改。
 //
-//  文案一律 `String(localized:)`，键就是中文原文（Xcode 默认的抽取约定）。String Catalog 归 `feature/launch-readiness`，
-//  本文件不建 `.xcstrings`；它建好后这些字面量键会被自动收进去（主题标题也逐个写成字面量，见 `title(forTopic:)`）。
+//  文案一律 `String(localized:)`，键就是中文原文（Xcode 默认的抽取约定），中英译文在 `Sources/Localizable.xcstrings`
+//  （2026-12-16 合进上架就绪时补齐；Xcode 不会自动写回新键，`LocalizationCatalogTests` 守着两边一致）。主题标题也逐个写成字面量，见 `title(forTopic:)`。
+//  英文译文里只用手写字形表有的字符（`PrototypeGlyphs`：ASCII 字母、数字和常用标点，没有弯引号），因为冥想盆里的字是一笔一笔写出来的。
 //  例外：`topics` 是发给模型的协议字符串（模型从这张中文清单里选一个写回来），不本地化；显示时再按键查译文。
 //
 import Foundation
@@ -18,7 +19,7 @@ import Foundation
 nonisolated enum PensieveLook {
     // MARK: 主题（待决点 D：模型每轮顺带给一个，从固定清单里选；待用户确认）
 
-    /// 「大概主题」的固定清单。模型每轮在五行回答之后多写一行「主题：」，必须正好是其中之一（`ReadingReply.topic`）。
+    /// 「大概主题」的固定清单。模型每轮在七行回答之后多写一行「主题：」，必须正好是其中之一（`ReadingReply.topic`）。
     /// 清单是产品选择（2026-12-15 Agent 拟，**待用户确认**）：覆盖日记里最常见的几类，粒度粗，好让分组稳定，
     /// 不会出现「雨」「下雨」「阴天」三组。每多一个主题，每轮 system prompt 多约 2–4 个 token。
     static let topics = ["日常", "心情", "身边的人", "学习与工作", "身体与睡眠", "天气", "愿望与打算", "这本日记"]
@@ -146,7 +147,7 @@ nonisolated enum PensieveLook {
     static let holdLineGapInGlyphs: Double = 0.4
     static let holdLineWidthRatio: Double = 1.5
 
-    // MARK: 文案（String Catalog 归 launch-readiness，这里只用中文原文作键）
+    // MARK: 文案（中文原文作键，译文在 Localizable.xcstrings）
 
     static var accessibilityLabel: String { String(localized: "冥想盆：翻看他记住的东西") }
     static var rememberedTitle: String { String(localized: "他记得的") }

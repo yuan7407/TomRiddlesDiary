@@ -360,7 +360,7 @@ nonisolated struct ReplyComposer: Sendable {
         // ③ 手绘化。参考尺度传当前字号，因为所有手感量都是「字高的比例」（决策 25）：
         //    字写得小，手抖幅度也该跟着小。
         let sequence = pipeline.process(
-            laidOut.polylines,
+            polylines,
             configuration: HandwritingFeel.humanizerConfiguration(referenceScale: glyphSize),
             seed: seed,
             // 魂写字比真人快（倍数是用户拍板的，见配置）。整体缩放而不是调书写速度，

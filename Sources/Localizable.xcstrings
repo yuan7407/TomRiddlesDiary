@@ -18,6 +18,57 @@
         }
       }
     },
+    "下次打开时生效。" : {
+      "comment" : "冥想盆：改了语言之后的提示（手写）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Takes effect next time you open the diary."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下次打开时生效。"
+          }
+        }
+      }
+    },
+    "不删了" : {
+      "comment" : "删除确认页：取消删除（手写）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不删了"
+          }
+        }
+      }
+    },
+    "他叫你：%@" : {
+      "comment" : "冥想盆第一页：他记住的称呼，冒号后是称呼（手写）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "He calls you: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他叫你：%@"
+          }
+        }
+      }
+    },
     "他的记忆打不开了：钥匙串出错（%d）。旧的记忆没有被删，也不会被覆盖。" : {
       "comment" : "记忆报错：钥匙串出错，括号里是系统错误码",
       "localizations" : {
@@ -69,19 +120,206 @@
         }
       }
     },
-    "他读到的是：「%@」" : {
-      "comment" : "他那页页脚：他读到的你写的话",
+    "他看到你画了：" : {
+      "comment" : "他那页页脚的开头：你这一轮画的是画，后面跟着他看到的画的描述",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "He read: “%@”"
+            "value" : "He saw you draw: "
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "他读到的是：「%@」"
+            "value" : "他看到你画了："
+          }
+        }
+      }
+    },
+    "他记得的" : {
+      "comment" : "冥想盆第一页的标题（手写）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What he remembers"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他记得的"
+          }
+        }
+      }
+    },
+    "他读到的是：" : {
+      "comment" : "他那页页脚的开头：他读到的是你写的字，后面跟着加引号的原文",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "He read: "
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他读到的是："
+          }
+        }
+      }
+    },
+    "他还不知道怎么叫你。" : {
+      "comment" : "冥想盆第一页：还没有称呼时（手写）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "He doesn't know what to call you yet."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他还不知道怎么叫你。"
+          }
+        }
+      }
+    },
+    "他还没有把什么记成一段话。" : {
+      "comment" : "冥想盆第一页：还没有压过记忆时（手写）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "He hasn't put anything into words yet."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他还没有把什么记成一段话。"
+          }
+        }
+      }
+    },
+    "会删掉：所有日记页、他记得的称呼和事、冥想盆里的全部对话、加密用的钥匙、语言选择。删了不能恢复，本子会回到第一次打开的样子。" : {
+      "comment" : "删除确认页的说明：会删掉哪些东西（印刷体）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This deletes every diary page, the name and things he remembers, every conversation in the Pensieve, the encryption key and your language choice. It can't be undone: the diary goes back to how it was the first time you opened it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会删掉：所有日记页、他记得的称呼和事、冥想盆里的全部对话、加密用的钥匙、语言选择。删了不能恢复，本子会回到第一次打开的样子。"
+          }
+        }
+      }
+    },
+    "全部删掉" : {
+      "comment" : "删除确认页上要按住的那几个字（手写）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete it all"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部删掉"
+          }
+        }
+      }
+    },
+    "其他" : {
+      "comment" : "冥想盆主题标题（手写）：对不上任何主题的轮次",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他"
+          }
+        }
+      }
+    },
+    "冥想盆里的东西排不出来（%@）。" : {
+      "comment" : "冥想盆排版失败，括号里是技术原因",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Pensieve pages couldn't be laid out (%@)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冥想盆里的东西排不出来（%@）。"
+          }
+        }
+      }
+    },
+    "冥想盆里的对话历史读不出来（%@）。旧的历史没有被删，也不会被覆盖。" : {
+      "comment" : "对话历史读不出来，括号里是技术原因",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The conversation history in the Pensieve can't be read (%@). The old history hasn't been deleted and won't be overwritten."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冥想盆里的对话历史读不出来（%@）。旧的历史没有被删，也不会被覆盖。"
+          }
+        }
+      }
+    },
+    "冥想盆：翻看他记住的东西" : {
+      "comment" : "左下角冥想盆按钮的无障碍标签",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pensieve: look through what he remembers"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冥想盆：翻看他记住的东西"
+          }
+        }
+      }
+    },
+    "删除全部日记" : {
+      "comment" : "冥想盆最后一页最底下的删除入口（手写）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete the whole diary"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除全部日记"
           }
         }
       }
@@ -120,6 +358,40 @@
         }
       }
     },
+    "天气" : {
+      "comment" : "冥想盆主题标题（手写）：天气",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weather"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "天气"
+          }
+        }
+      }
+    },
+    "学习与工作" : {
+      "comment" : "冥想盆主题标题（手写）：学习与工作",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Study and work"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "学习与工作"
+          }
+        }
+      }
+    },
     "开始之前，先说清楚：\n你写的字、这一页笔迹的图、你的称呼、我记得的事和最近几轮对话，会发给 DeepSeek（一家中国公司，提供大模型服务），用来读懂你、写回应。\n隐私政策印在下面。\n同意，就在纸上画一个勾。" : {
       "comment" : "开场同意书，由「？」手写：发什么、发给谁、隐私政策在哪、画勾表示同意。四件事都不能少；不写原著人名",
       "localizations" : {
@@ -133,6 +405,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开始之前，先说清楚：\n你写的字、这一页笔迹的图、你的称呼、我记得的事和最近几轮对话，会发给 DeepSeek（一家中国公司，提供大模型服务），用来读懂你、写回应。\n隐私政策印在下面。\n同意，就在纸上画一个勾。"
+          }
+        }
+      }
+    },
+    "心情" : {
+      "comment" : "冥想盆主题标题（手写）：心情",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feelings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "心情"
+          }
+        }
+      }
+    },
+    "愿望与打算" : {
+      "comment" : "冥想盆主题标题（手写）：愿望与打算",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wishes and plans"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "愿望与打算"
+          }
+        }
+      }
+    },
+    "按住上面这几个字，墨线画满才删；中途松手就不删。" : {
+      "comment" : "删除确认页：怎么确认（印刷体）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold the words above until the ink line is full. Let go early and nothing is deleted."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住上面这几个字，墨线画满才删；中途松手就不删。"
+          }
+        }
+      }
+    },
+    "日常" : {
+      "comment" : "冥想盆主题标题（手写）：日常琐事",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everyday"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日常"
           }
         }
       }
@@ -185,6 +525,40 @@
         }
       }
     },
+    "有几个字他写不出来：%@" : {
+      "comment" : "冥想盆里有没有笔顺数据的字，冒号后是那些字",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A few characters he can't write: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有几个字他写不出来：%@"
+          }
+        }
+      }
+    },
+    "没能删掉：%@。别的已经删了。" : {
+      "comment" : "删除全部日记后印在纸上：没删掉的项目，冒号后是项目名",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't delete: %@. Everything else was deleted."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没能删掉：%@。别的已经删了。"
+          }
+        }
+      }
+    },
     "画一个勾，表示同意。" : {
       "comment" : "开场同意书下面的印刷体提示",
       "localizations" : {
@@ -198,6 +572,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "画一个勾，表示同意。"
+          }
+        }
+      }
+    },
+    "盆里还没有对话。写点什么，他会记下。" : {
+      "comment" : "冥想盆：对话历史还是空的（手写）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing in the basin yet. Write something and he will keep it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "盆里还没有对话。写点什么，他会记下。"
           }
         }
       }
@@ -247,6 +638,91 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "翻开这本日记"
+          }
+        }
+      }
+    },
+    "记得的事" : {
+      "comment" : "冥想盆第一页的小标题：他把旧对话压成的一段话（手写）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Things he remembers"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记得的事"
+          }
+        }
+      }
+    },
+    "语言" : {
+      "comment" : "冥想盆最后一页：语言那一节的标题（手写）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Language"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "语言"
+          }
+        }
+      }
+    },
+    "跟随系统" : {
+      "comment" : "冥想盆语言选项：跟随系统语言（手写）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow the system"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟随系统"
+          }
+        }
+      }
+    },
+    "身体与睡眠" : {
+      "comment" : "冥想盆主题标题（手写）：身体与睡眠",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Body and sleep"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "身体与睡眠"
+          }
+        }
+      }
+    },
+    "身边的人" : {
+      "comment" : "冥想盆主题标题（手写）：身边的人",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "People around you"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "身边的人"
           }
         }
       }
@@ -319,6 +795,23 @@
         }
       }
     },
+    "这一轮没能记进冥想盆（%@）。" : {
+      "comment" : "对话历史写不进去，括号里是技术原因",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This round couldn't be saved to the Pensieve (%@)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一轮没能记进冥想盆（%@）。"
+          }
+        }
+      }
+    },
     "这一页没读出字来，所以没什么可回的。" : {
       "comment" : "页底提示：这一轮没识别出文字",
       "localizations" : {
@@ -332,6 +825,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这一页没读出字来，所以没什么可回的。"
+          }
+        }
+      }
+    },
+    "这本日记" : {
+      "comment" : "冥想盆主题标题（手写）：聊这本日记本身",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This diary"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这本日记"
           }
         }
       }
@@ -387,6 +897,23 @@
         }
       }
     },
+    "钥匙串里的钥匙" : {
+      "comment" : "删除失败时列出的项目名：钥匙串里的加密钥匙",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the key in the keychain"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "钥匙串里的钥匙"
+          }
+        }
+      }
+    },
     "隐私政策：" : {
       "comment" : "开场同意书下面，隐私政策网址前面的标签",
       "localizations" : {
@@ -404,6 +931,23 @@
         }
       }
     },
+    "（他没看清这一句）" : {
+      "comment" : "冥想盆对话历史里他没看清的那一轮（手写）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(he couldn't read this one)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（他没看清这一句）"
+          }
+        }
+      }
+    },
     "（另外这段里有写不出来的字：%@）" : {
       "comment" : "页底提示的后缀：回应里有没有笔顺数据的字，冒号后是那些字",
       "localizations" : {
@@ -417,6 +961,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "（另外这段里有写不出来的字：%@）"
+          }
+        }
+      }
+    },
+    "（画了：%@）" : {
+      "comment" : "冥想盆对话历史里你画了画的那一轮，冒号后是画的描述（手写）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(drew: %@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（画了：%@）"
           }
         }
       }

@@ -8,6 +8,7 @@
 //  为什么新建而不是改 `OracleLoopTests` 的私有夹具（2026-12-15，R4 起）：B（涂鸦）、D（冥想盆）、C（小画）
 //  三块都要用，各抄一份迟早不一致；而 OracleLoopTests 等旧测试的私有夹具一动就会和并行分支冲突，所以原样留着。
 //  收在 `PageModelFixtures` 名下，不和各测试类里同名的私有类型撞名。
+//  2026-12-16 合进上架就绪：没同意时一个请求都不发，这里造的模型一律带已同意的内存记忆。
 //
 import Foundation
 import PencilKit
@@ -46,10 +47,11 @@ nonisolated enum PageModelFixtures {
         ))
     }
 
-    /// 装好页面尺寸的模型。记忆只在内存里（`SoulMemory(vault: nil)`）。
+    /// 装好页面尺寸的模型。记忆只在内存里、已经同意（`SoulMemory.consentedForTesting()`：开场同意之后才问魂，2026-12-16 合进上架就绪）。
     @MainActor
     static func makeModel(oracle: OracleProvider?, recognizedText: String? = "今天写了一点东西。") -> DiaryPageModel {
-        let model = DiaryPageModel(recognizer: StubReader(text: recognizedText), trigger: fastTrigger, oracle: oracle)
+        let model = DiaryPageModel(recognizer: StubReader(text: recognizedText), trigger: fastTrigger, oracle: oracle,
+                                   memory: .consentedForTesting())
         model.pageAreaChanged(pageArea)
         return model
     }

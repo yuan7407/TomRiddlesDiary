@@ -122,11 +122,13 @@ nonisolated final class DoodleReadingTests: XCTestCase {
 
     @MainActor
     func testFooterLineForEachKind() {
-        XCTAssertEqual(HeardLine.text(for: .words("今天下雨了")), "他读到的是：「今天下雨了」")
-        XCTAssertEqual(HeardLine.text(for: .illegible), "他读到的是：「看不清」")
-        XCTAssertEqual(HeardLine.text(for: .drawing("一朵云在下雨")), "他看到你画了：一朵云在下雨")
+        // 开头按当前语言取（测试宿主默认英文，2026-12-16 合进上架就绪后），所以从 `PaperLook.Printed` 拿，不写死中文。
+        let words = PaperLook.Printed.heardWordsPrefix, drawing = PaperLook.Printed.heardDrawingPrefix
+        XCTAssertEqual(HeardLine.text(for: .words("今天下雨了")), words + "「今天下雨了」")
+        XCTAssertEqual(HeardLine.text(for: .illegible), words + "「看不清」")
+        XCTAssertEqual(HeardLine.text(for: .drawing("一朵云在下雨")), drawing + "一朵云在下雨")
         let long = String(repeating: "长", count: PaperLook.Printed.heardMaxCharacters + 3)
         XCTAssertEqual(HeardLine.text(for: .words(long)),
-                       "他读到的是：「" + String(repeating: "长", count: PaperLook.Printed.heardMaxCharacters) + "…」")
+                       words + "「" + String(repeating: "长", count: PaperLook.Printed.heardMaxCharacters) + "…」")
     }
 }

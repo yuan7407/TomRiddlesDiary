@@ -18,6 +18,8 @@
 //  计数假魂绕过了真 provider，测不到 `ChatCompletionsOracle` 里的重问，所以这条用真 provider + 扣住的假网络（`HeldTransport`），
 //  数的是真正离开 provider 的 HTTP 请求。同一条用例先不撤回跑一遍，证明这份回应确实会触发重问。
 //
+//  2026-12-16 合进冥想盆分支：`MemoryKeyStore` 多了 `deleteKey()`（「删除全部日记」用），假钥匙仓跟着补上。
+//
 import CryptoKit
 import Foundation
 import PencilKit
@@ -111,6 +113,7 @@ nonisolated final class ConsentFlowTests: XCTestCase {
         init(_ key: SymmetricKey? = nil) { self.key = key }
         func loadKey() throws -> SymmetricKey? { key }
         func saveKey(_ key: SymmetricKey) throws { self.key = key }
+        func deleteKey() throws { key = nil }
     }
 
     private var fastTrigger: PageCommitTrigger {

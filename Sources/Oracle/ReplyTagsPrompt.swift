@@ -2,7 +2,7 @@
 //  ReplyTagsPrompt.swift
 //  模块：Oracle（只许 import Foundation，门禁在管）
 //
-//  文件职责：五行回答之后追加的「标签」提示段（2026-12-15 起）。第一段是冥想盆的「主题：」（计划 Q1，决策 98），
+//  文件职责：七行回答之后追加的「标签」提示段（2026-12-15 起）。第一段是冥想盆的「主题：」（计划 Q1，决策 98），
 //  第二段是回应边上的「小画：」（计划 V2，决策 99）。
 //  由 `OracleAssembly.systemPrompt(for:)` 拼在 `SoulSystemPrompt.compose(persona)` 后面。
 //
@@ -39,7 +39,7 @@ nonisolated enum ReplyTagsPrompt {
         """
 
         ————
-        在上面五行之后再加一行（只给本子自己分类用，不写在纸上）：
+        在上面七行之后再加一行（只给本子自己分类用，不写在纸上）：
         主题：<从 \(topics.joined(separator: "、")) 里选一个最贴近他这一句的；都不贴近写 \(fallback)>
         """
     }

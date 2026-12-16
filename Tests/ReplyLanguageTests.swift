@@ -5,6 +5,7 @@
 //
 //  为什么测这些：语言错了用户当场看得见，但错在哪一环（没记住、默认取错、请求里没说）从纸上分不出来，
 //  所以每一环单独守着：认语言、默认语言、记进记忆（老文件照读）、请求里那一句、页面模型把哪一种发出去。
+//  2026-12-16 合进上架就绪：没同意时一个请求都不发，页面模型的用例都带已同意的内存记忆。
 //
 import Foundation
 @testable import TomRiddlesDiary
@@ -87,7 +88,7 @@ nonisolated final class ReplyLanguageTests: XCTestCase {
     @MainActor
     func testDrawingRoundUsesTheDefaultWhenNothingIsRemembered() async throws {
         let oracle = RecordingOracle(OracleReply(text: "雨？", heard: "画：一朵云在下雨"))
-        let model = await runOneRound(oracle: oracle, memory: SoulMemory(vault: nil), defaultLanguage: "fr", text: nil)
+        let model = await runOneRound(oracle: oracle, memory: .consentedForTesting(), defaultLanguage: "fr", text: nil)
         XCTAssertEqual(try XCTUnwrap(oracle.lastRequest).drawingLanguage, "fr")
         XCTAssertNil(model.memory.remembered.language, "画的那一轮不该记下语言")
     }
@@ -95,7 +96,7 @@ nonisolated final class ReplyLanguageTests: XCTestCase {
     /// 记住过当前主要语言：画的那一轮用它，压过默认。
     @MainActor
     func testDrawingRoundUsesTheRememberedLanguage() async throws {
-        let memory = SoulMemory(vault: nil)
+        let memory = SoulMemory.consentedForTesting()
         memory.record(OracleTurn(you: "I am Harry.", him: "Harry."), name: nil, language: "en")
         let oracle = RecordingOracle(OracleReply(text: "Rain?", heard: "画：一朵云在下雨"))
         _ = await runOneRound(oracle: oracle, memory: memory, defaultLanguage: "zh", text: nil)
@@ -106,7 +107,7 @@ nonisolated final class ReplyLanguageTests: XCTestCase {
     @MainActor
     func testWrittenRoundBecomesTheMainLanguage() async {
         let oracle = RecordingOracle(OracleReply(text: "Why the rain?", heard: "It rained all day and I stayed inside."))
-        let model = await runOneRound(oracle: oracle, memory: SoulMemory(vault: nil), defaultLanguage: "zh",
+        let model = await runOneRound(oracle: oracle, memory: .consentedForTesting(), defaultLanguage: "zh",
                                       text: "It rained all day and I stayed inside.")
         XCTAssertEqual(model.memory.remembered.language, "en")
     }

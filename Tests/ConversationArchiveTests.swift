@@ -6,6 +6,7 @@
 //
 //  为什么测这些：历史出错的后果用户当场看不见（悄悄少了几轮、悄悄覆盖了旧历史、悄悄发给了模型），
 //  所以每条规则都要机器守着。
+//  2026-12-16 合进上架就绪：没同意时一个请求都不发、也不压记忆，走页面模型的用例都带已同意的记忆。
 //
 import CryptoKit
 import XCTest
@@ -116,6 +117,7 @@ nonisolated final class ConversationArchiveTests: XCTestCase {
         }
         let m = InteractionSettings.Memory.self
         let memory = SoulMemory(vault: MemoryVault(fileURL: tempFile(), keys: KeyBox()))
+        memory.grantSharingConsent(at: Date())   // 压记忆是发给模型的请求，同意之后才压（上架就绪）
         let archive = SoulArchive(vault: MemoryVault(fileURL: tempFile(), keys: KeyBox()))
         for k in 0 ..< m.verbatimTurns + m.foldBatch {
             memory.record(OracleTurn(you: "第\(k)句", him: "回"), name: nil)
@@ -171,7 +173,7 @@ nonisolated final class ConversationArchiveTests: XCTestCase {
         // 只在历史里的一轮（记忆里没有它，比如早就被压掉了）：它绝不能出现在发给模型的请求里。
         archive.record(turn(1, 9, topic: "心情", "很久以前只在历史里的一句"))
         let model = DiaryPageModel(recognizer: PageModelFixtures.StubReader(text: nil), trigger: PageModelFixtures.fastTrigger,
-                                   oracle: oracle, archive: archive)
+                                   oracle: oracle, memory: .consentedForTesting(), archive: archive)
         model.pageAreaChanged(PageModelFixtures.pageArea)
         model.strokeFinished(PageModelFixtures.makeDrawing(polylines: PageModelFixtures.cloudAndRain))
         await PageModelFixtures.waitUntil("他开始写", timeout: 10) { model.phase == .replying }
@@ -192,7 +194,8 @@ nonisolated final class ConversationArchiveTests: XCTestCase {
     @MainActor
     func testIllegibleRoundIsArchivedButNotRemembered() async {
         let model = DiaryPageModel(recognizer: PageModelFixtures.StubReader(text: nil), trigger: PageModelFixtures.fastTrigger,
-                                   oracle: RecordingOracle(OracleReply(text: "写大一点？", heard: "看不清")))
+                                   oracle: RecordingOracle(OracleReply(text: "写大一点？", heard: "看不清")),
+                                   memory: .consentedForTesting())
         model.pageAreaChanged(PageModelFixtures.pageArea)
         model.strokeFinished(PageModelFixtures.makeDrawing())
         await PageModelFixtures.waitUntil("他开始写", timeout: 10) { model.phase == .replying }
@@ -206,7 +209,8 @@ nonisolated final class ConversationArchiveTests: XCTestCase {
     func testReplyThatNeverReachedThePageIsNotArchived() async {
         let model = DiaryPageModel(recognizer: PageModelFixtures.StubReader(text: "今天写了一点东西。"), trigger: PageModelFixtures.fastTrigger,
                                    oracle: RecordingOracle(OracleReply(text: String(repeating: "我看见你写的每一个字。", count: 20),
-                                                                       heard: "今天写了一点东西。", topic: "日常")))
+                                                                       heard: "今天写了一点东西。", topic: "日常")),
+                                   memory: .consentedForTesting())
         // 小到任何回应都放不下（同 `DiaryBookTests.testAnImpossiblyLongReplyDoesNotTurnPagesForever`）。
         model.pageAreaChanged(PageRegion(left: 0, top: 0, width: 200, height: 60))
         model.strokeFinished(PageModelFixtures.makeDrawing())
@@ -223,7 +227,7 @@ nonisolated final class ConversationArchiveTests: XCTestCase {
     func testReplyWaitsUntilThePensieveIsClosed() async throws {
         let oracle = RecordingOracle(OracleReply(text: "这场雨要下多久？", heard: "画：一朵云在下雨", topic: "天气"))
         let model = DiaryPageModel(recognizer: PageModelFixtures.StubReader(text: nil), trigger: PageModelFixtures.fastTrigger,
-                                   oracle: oracle)
+                                   oracle: oracle, memory: .consentedForTesting())
         model.pageAreaChanged(PageModelFixtures.pageArea)
         model.strokeFinished(PageModelFixtures.makeDrawing(polylines: PageModelFixtures.cloudAndRain))
         model.pensieveOpened()
