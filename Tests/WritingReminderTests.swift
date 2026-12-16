@@ -12,6 +12,7 @@
 //  最后一个用例驱动整个 `DiaryPageModel`（夹具照 `ConsentFlowTests`），守住「同意之前写多少轮都不申请」。
 //
 //  2026-12-16：协议删掉了没人调用的 `cancel(id:)`，假中心随之去掉对应的记录。
+//  2026-12-16 第二轮复审：撤回同意之后写的轮次也把提醒往后推（一直在写的人不该收到「一天没写了」），也不申请权限。
 //
 import Foundation
 import PencilKit
@@ -189,5 +190,28 @@ nonisolated final class WritingReminderTests: XCTestCase {
         let scheduled = await center.scheduled
         XCTAssertEqual(requests, 1, "拒绝之后又追问了")
         XCTAssertTrue(scheduled.isEmpty)
+    }
+    @MainActor
+    func testWritingAfterRevokingStillPushesTheReminderBack() async {
+        let center = FakeReminderCenter(.allowed)
+        let model = DiaryPageModel(
+            recognizer: ConsentFlowTests.CountingReader(), trigger: fastTrigger,
+            oracle: ConsentFlowTests.CountingOracle(), memory: .consentedForTesting(), reminder: WritingReminder(center: center)
+        )
+        model.pageAreaChanged(PageRegion(left: 40, top: 40, width: 900, height: 1_100))
+        write(someWriting(row: 0), on: model)
+        await waitUntil("已同意，照常问魂") { model.phase == .replying }
+        model.revokeSharingConsent()
+        try? await Task.sleep(for: .milliseconds(50))
+        write(someWriting(row: 1), on: model)
+        await waitUntil("撤回后如实说没同意") { model.phase == .soulSilent(.notConsented) }
+        let deadline = Date().addingTimeInterval(2)
+        while await center.scheduled.count < 2, Date() < deadline {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        let scheduled = await center.scheduled
+        let requests = await center.requestCount
+        XCTAssertEqual(scheduled.count, 2, "撤回后写的这一轮没把提醒往后推：一直在写的人一天后会收到「一天没写了」")
+        XCTAssertEqual(requests, 0, "推后提醒不该申请权限")
     }
 }

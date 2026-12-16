@@ -30,6 +30,11 @@
 //
 //  2026-11-19：把六行回答里的「说出名字」原样交给上层（`OracleReply.revealedIdentity`），这一层不判断。
 //  同日：第七行「问你是谁」也原样交上去（`OracleReply.askedIdentity`），「多一轮神秘感」靠它记第几次被问。
+//  ── 重问之前先看还能不能发（2026-12-16 集成复审）──
+//  重问是一个新的 HTTP 请求，带着同样的图、字、历史和「他记得的事」。用户在第一次往返期间撤回了同意，
+//  这个请求就不许发：`respond(to:mayStillSend:)` 在重问前问一句，不能发就不重问——
+//  语言不对的用第一次的回应照写（和「重问了还是中文就照写」一样），说漏身份的按 `brokeCharacter` 放弃
+//  （和「重问了还漏」一样）。不新增第三种结局，纸上看到的仍是原来两种之一。
 //
 
 import Foundation
@@ -107,6 +112,10 @@ nonisolated struct ChatCompletionsOracle: OracleProvider {
     }
 
     func respond(to request: OracleRequest) async throws -> OracleReply {
+        try await respond(to: request, mayStillSend: { true })
+    }
+
+    func respond(to request: OracleRequest, mayStillSend: @escaping @Sendable () async -> Bool) async throws -> OracleReply {
         let trimmed = request.text.trimmingCharacters(in: .whitespacesAndNewlines)
         // 有图时手机没认出字也照样问：图才是他写的东西（计划 R3）。没图又没字，才是真的无话可说。
         guard !trimmed.isEmpty || request.handwriting != nil else { throw OracleFailure.nothingToSay }
@@ -127,21 +136,36 @@ nonisolated struct ChatCompletionsOracle: OracleProvider {
             guard !reading.said.isEmpty else { throw OracleFailure.couldNotReach(detail: "回应是空的") }
             if let leak = OracleIdentityGuard.leakedName(in: reading.said) {
                 if attempt == 1 { throw OracleFailure.brokeCharacter(leaked: leak) }
+                // 不能再发了（撤回了同意）：按「重问了还漏」放弃，不写一句漏了身份的话。
+                guard await mayStillSend() else {
+                    #if DEBUG
+                    print("── 魂 ── 说漏了身份，但已经不能再发：不重问，这一次放弃")
+                    #endif
+                    throw OracleFailure.brokeCharacter(leaked: leak)
+                }
                 reminder = Self.identityReminder
                 continue
             }
+            let answer = OracleReply(text: reading.said, heard: reading.heard, mood: reading.mood,
+                                     needsCare: reading.needsCare, name: reading.name,
+                                     revealedIdentity: reading.revealedIdentity, askedIdentity: reading.askedIdentity)
             // 你写的是什么语言：先信他自己读到的（看图读的），没有再看手机认的字。
             let written = WrittenLanguage.of(reading.heard ?? trimmed)
             if attempt == 0, !WrittenLanguage.reply(reading.said, suits: written) {
+                // 不能再发了（撤回了同意）：照写第一次的回应，同「重问了还是中文就照写」。
+                guard await mayStillSend() else {
+                    #if DEBUG
+                    print("── 魂 ── 你写的是英文，他用了中文，但已经不能再发：不重问，照写")
+                    #endif
+                    return answer
+                }
                 #if DEBUG
                 print("── 魂 ── 你写的是英文，他用了中文，再问一次")
                 #endif
                 reminder = WrittenLanguage.englishRetryReminder
                 continue
             }
-            return OracleReply(text: reading.said, heard: reading.heard, mood: reading.mood,
-                               needsCare: reading.needsCare, name: reading.name,
-                               revealedIdentity: reading.revealedIdentity, askedIdentity: reading.askedIdentity)
+            return answer
         }
         // 上面的循环两条路径都会 return 或 throw，走不到这里。
         throw OracleFailure.couldNotReach(detail: "重试逻辑走到了不可能的分支")

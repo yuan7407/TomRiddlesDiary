@@ -14,6 +14,10 @@
 //  2026-12-16 集成复审补撤回的时序：请求在途时撤回（回应照常写，但不再借压记忆发对话）、成页识别期间撤回
 //  （这一轮不发）、撤回后开场白照常被落笔冻结。假魂与假识别器为此多了「先扣住、再放行」，默认不扣，旧用例不受影响。
 //
+//  2026-12-16 第二轮复审补：撤回发生在第一个请求往返期间、回应又会触发重问（这里是回错语言）。
+//  计数假魂绕过了真 provider，测不到 `ChatCompletionsOracle` 里的重问，所以这条用真 provider + 扣住的假网络（`HeldTransport`），
+//  数的是真正离开 provider 的 HTTP 请求。同一条用例先不撤回跑一遍，证明这份回应确实会触发重问。
+//
 import CryptoKit
 import Foundation
 import PencilKit
@@ -73,6 +77,33 @@ nonisolated final class ConsentFlowTests: XCTestCase {
             while lock.withLock({ holding }) { try? await Task.sleep(for: .milliseconds(10)) }
             return await recognize(drawing)
         }
+    }
+
+    /// 真 provider 用的假网络：数发出的 HTTP 请求；第一个请求可以扣住（模拟他在想），每次都回「读到英文、却用中文回」，
+    /// 不扣时 `ChatCompletionsOracle` 会照规则再问一次。
+    nonisolated final class HeldTransport: OracleTransport, @unchecked Sendable {
+        private let lock = NSLock()
+        private var sent = 0
+        private var holding: Bool
+        var sentCount: Int { lock.withLock { sent } }
+        init(holding: Bool) { self.holding = holding }
+        func release() { lock.withLock { holding = false } }
+        func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+            lock.withLock { sent += 1 }
+            while lock.withLock({ holding }) { try? await Task.sleep(for: .milliseconds(10)) }
+            let body = #"{"choices":[{"message":{"role":"assistant","content":"读到：I'm Harry Potter.\n语气：静\n回应：写得很慢。\n关照：否"}}]}"#
+            return (Data(body.utf8), try XCTUnwrap(HTTPURLResponse(url: try XCTUnwrap(request.url), statusCode: 200,
+                                                                   httpVersion: nil, headerFields: nil)))
+        }
+    }
+
+    private func realOracle(_ transport: HeldTransport) -> ChatCompletionsOracle {
+        ChatCompletionsOracle(
+            endpoint: OracleEndpoint(host: "example.invalid", chatPath: "/v1/chat/completions", model: "test-model", apiKey: "sk-test"),
+            systemPrompt: "你是这本日记。",
+            settings: OracleRequestSettings(temperature: 0.8, maxTokens: 200, timeout: 5, wantsModelThinking: false),
+            transport: transport
+        )
     }
 
     private final class KeyBox: MemoryKeyStore, @unchecked Sendable {
@@ -246,6 +277,32 @@ nonisolated final class ConsentFlowTests: XCTestCase {
         try? await Task.sleep(for: .milliseconds(300))
         XCTAssertEqual(oracle.condenseCount, 0, "撤回之后借压记忆把对话发了出去")
         XCTAssertEqual(oracle.respondCount, 1)
+    }
+
+    /// 他在想的时候撤回，回应又是「你写英文他回中文」：真 provider 会重问，重问是撤回之后的新请求，不许发。
+    /// 第一次的回应照常写在纸上（同「重问了还是中文就照写」）。
+    @MainActor
+    func testRevokingWhileHeIsAnsweringStopsTheRetryToo() async {
+        // 对照：不撤回时，这份回应确实会让真 provider 再问一次（否则下面那半测不到重问）。
+        let control = HeldTransport(holding: false)
+        let unrevoked = DiaryPageModel(recognizer: CountingReader(), trigger: fastTrigger, oracle: realOracle(control),
+                                       memory: .consentedForTesting())
+        unrevoked.pageAreaChanged(PageRegion(left: 40, top: 40, width: 900, height: 1_100))
+        write(someWriting(), on: unrevoked)
+        await waitUntil("对照：回应写上纸") { unrevoked.phase == .replying }
+        XCTAssertEqual(control.sentCount, 2, "对照组没有重问：这份回应触发不了重问，测试测不到要测的东西")
+
+        let transport = HeldTransport(holding: true)
+        let model = DiaryPageModel(recognizer: CountingReader(), trigger: fastTrigger, oracle: realOracle(transport),
+                                   memory: .consentedForTesting())
+        model.pageAreaChanged(PageRegion(left: 40, top: 40, width: 900, height: 1_100))
+        write(someWriting(), on: model)
+        await waitUntil("第一个请求发出去了，他在想") { transport.sentCount == 1 && model.phase == .askingSoul }
+        model.revokeSharingConsent()
+        transport.release()
+        await waitUntil("第一次的回应照常写在纸上") { model.phase == .replying }
+        try? await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(transport.sentCount, 1, "撤回之后 provider 又重问了一次，把图、字和历史又发了出去")
     }
 
     /// 成页识别还没完（真机上可能好几秒）就撤回：这一轮不许发。

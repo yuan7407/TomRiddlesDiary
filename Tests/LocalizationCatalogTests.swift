@@ -27,6 +27,11 @@
 //  只认 `Sources/` 里还存在的 Swift 文件对应的 stringsdata：删掉的文件在增量构建里可能留下旧的 stringsdata。
 //  找不到中间目录就直接失败并说明原因，不悄悄跳过。
 //
+//  2026-12-16 第二轮复审：①②④ 读的是 Mac 上的文件（`#filePath` 下的源 catalog 与 `Sources/`、DerivedData 里的中间目录），
+//  模拟器进程读得到，真机测试进程读不到，会报「文件不存在」，和真问题混在一起。所以这几条只在模拟器上跑：
+//  真机上 `XCTSkip` 并写明原因（会在测试报告里显示为跳过，不是悄悄放过）；门禁留在两台模拟器的全量测试里。
+//  ③ 只用编进 App 的 API，真机照跑。
+//
 import Foundation
 @testable import TomRiddlesDiary
 import XCTest
@@ -35,7 +40,15 @@ nonisolated final class LocalizationCatalogTests: XCTestCase {
     private static let languages = ["en", "zh-Hans"]
     private static let catalogs = ["Localizable", "InfoPlist"]
 
+    /// 要读 Mac 上的文件的检查只在模拟器上跑（理由见文件头）。真机上跳过并说明原因。
+    private func requireMacFileSystem() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("这条要读 Mac 上的源 catalog 与构建中间目录，真机测试进程读不到；门禁在模拟器的全量测试里")
+        #endif
+    }
+
     private func catalogStrings(_ name: String) throws -> [String: [String: Any]] {
+        try requireMacFileSystem()
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()   // Tests/
             .deletingLastPathComponent()   // 仓库根
@@ -171,6 +184,7 @@ nonisolated final class LocalizationCatalogTests: XCTestCase {
     }
 
     func testKeysExtractedFromCodeMatchTheCatalog() throws {
+        try requireMacFileSystem()
         let objects = try objectsDirectory()
         let alive = try sourceFileNames()
         var extracted: Set<String> = []

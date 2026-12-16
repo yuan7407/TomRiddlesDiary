@@ -37,6 +37,11 @@
 //  2026-12-15 `OracleFailure` 加 `.notConsented`（开场同意，上架就绪）：还没画勾同意时，这一轮一个请求都不发，
 //  纸上如实说为什么没有回应。
 //
+//  2026-12-16 集成复审：协议加 `respond(to:mayStillSend:)`。会在一次回应里发不止一个请求的 provider
+//  （`ChatCompletionsOracle` 说漏身份或回错语言时重问一次）在发第二个请求前先问调用方「现在还能发吗」：
+//  用户在第一次往返期间撤回了同意，第二个请求就不许发。只发一个请求的 provider（Mock、测试桩）用默认实现，
+//  等同 `respond(to:)`——它们发出唯一那个请求之前，调用方已经看过同意了。
+//
 
 import Foundation
 
@@ -241,6 +246,14 @@ nonisolated protocol OracleProvider: Sendable {
     /// - Throws: `OracleFailure`。绝不返回编出来的文字冒充成功。
     func respond(to request: OracleRequest) async throws -> OracleReply
 
+    /// 同 `respond(to:)`，但这一次回应里**第一个请求之后**每再发一个请求，都先 `await mayStillSend()`；
+    /// 返回 false 就一个都不再发，用已经拿到的结果收尾（或如实抛错）。
+    ///
+    /// 为什么要有它（2026-12-16 集成复审）：撤回同意可能发生在第一个请求的往返期间，
+    /// 调用方在发出前看过的同意到第二个请求时已经不成立了，而只有 provider 自己知道它要不要再发。
+    /// 发不止一个请求的 provider 必须实现它；默认实现直接转给 `respond(to:)`，只适用于每次回应只发一个请求的 provider。
+    func respond(to request: OracleRequest, mayStillSend: @escaping @Sendable () async -> Bool) async throws -> OracleReply
+
     /// 这个 provider 的回应是不是**写死的**（也就是它根本不读用户写的字）。
     ///
     /// ── 为什么协议里需要这一条（2026-09-01 实测暴露）──
@@ -266,6 +279,11 @@ nonisolated protocol OracleProvider: Sendable {
 /// provider 本来就该能在任意线程上被问话。
 nonisolated extension OracleProvider {
     var producesCannedReplies: Bool { false }
+
+    /// 默认：只发一个请求的 provider 没有「第二个请求」要拦，直接转给 `respond(to:)`。
+    func respond(to request: OracleRequest, mayStillSend: @escaping @Sendable () async -> Bool) async throws -> OracleReply {
+        try await respond(to: request)
+    }
 
     /// 默认不会压记忆：如实报「没接上」，不编一段记忆顶上（测试里的桩用这个）。
     func condenseMemory(previous: String?, turns: [OracleTurn]) async throws -> String {

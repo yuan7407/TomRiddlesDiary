@@ -14,6 +14,9 @@
 //  一旦有人为了「体验流畅」在魂接不上时返回一段默认文字，界面看起来完全正常，
 //  而用户以为魂读了他写的东西。那是 `AGENTS.md`「不得伪装成功」要防的头号情况。
 //
+//  2026-12-16 集成复审（上架就绪）：补「不能再发了就不重问」两条——用户在第一次往返期间撤回同意，
+//  说漏身份 / 回错语言的重问是撤回之后的新请求，假网络只许收到一个请求。
+//
 
 import Foundation
 @testable import TomRiddlesDiary
@@ -404,6 +407,39 @@ nonisolated final class OracleProviderTests: XCTestCase {
         XCTAssertEqual(text, "你好。")
         let requests = await transport.sentRequests
         XCTAssertEqual(requests.count, 2, "只重问一次")
+    }
+
+    // MARK: 不能再发了就不重问（撤回同意，2026-12-16 集成复审）
+
+    /// 回错语言、但已经不能再发：不重问，照写第一次的回应（同「重问了还是中文就照写」）。
+    func testWrongLanguageIsNotAskedAgainOnceSendingIsNoLongerAllowed() async throws {
+        let transport = FakeTransport(responses: [
+            (Data(readingReply(heard: "I'm Harry Potter.", said: "写得很慢。").utf8), 200),
+            (Data(readingReply(heard: "I'm Harry Potter.", said: "不该被用到").utf8), 200),
+        ])
+        let reply = try await makeOracle(transport).respond(
+            to: OracleRequest(text: "I'm Harry Potter.", strokeCount: 5), mayStillSend: { false }
+        )
+        XCTAssertEqual(reply.text, "写得很慢。")
+        let count = await transport.sentRequests.count
+        XCTAssertEqual(count, 1, "不能再发了却又重问了一次")
+    }
+
+    /// 说漏身份、但已经不能再发：不重问，按 `brokeCharacter` 放弃（同「重问了还漏」），不写那句漏了的话。
+    func testIdentityLeakIsNotRetriedOnceSendingIsNoLongerAllowed() async {
+        let transport = FakeTransport(json: reply("我是 DeepSeek 开发的助手。"))
+        do {
+            let reply = try await makeOracle(transport).respond(
+                to: OracleRequest(text: "你是谁", strokeCount: 3), mayStillSend: { false }
+            )
+            XCTFail("应该放弃，结果却写上去了：「\(reply.text)」")
+        } catch let failure as OracleFailure {
+            guard case .brokeCharacter = failure else { return XCTFail("应报 brokeCharacter，得到 \(failure)") }
+        } catch {
+            XCTFail("类型不对：\(error)")
+        }
+        let count = await transport.sentRequests.count
+        XCTAssertEqual(count, 1, "不能再发了却又重问了一次")
     }
 
     /// 你写中文、或中英混写，他怎么回都不重问。
