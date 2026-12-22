@@ -482,7 +482,7 @@ nonisolated final class ConsentFlowTests: XCTestCase {
     func testNoticeSaysWhatWhoWhereAndHow() {
         let zh = ConsentSettings.noticeLines(bundle: localizedBundle("zh-Hans"))
         for part in ["AI", "不是真人", "你写的字", "笔迹的图", "称呼", "我记得的事", "最近几轮对话", "我们的服务器", "DeepSeek", "中国公司", "大模型",
-                     "隐私政策", "\(ConsentSettings.minimumAge) 周岁", "画一个勾"] {
+                     "隐私政策", "已满\(ChineseNumerals.spoken(ConsentSettings.minimumAge))周岁", "画一个勾"] {
             XCTAssertTrue(zh.contains(part), "中文同意书少了「\(part)」")
         }
         let en = ConsentSettings.noticeLines(bundle: localizedBundle("en"))

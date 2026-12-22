@@ -57,6 +57,8 @@ nonisolated enum ConsentSettings {
     )
 
     /// 「？」手写的同意书。中间的换行就是他写字时的分段。
+    /// 中文那版的年龄在 `Localizable.xcstrings` 里直接写汉字「十三」，不用占位：手写体的阿拉伯数字 3 转折很方，
+    /// 2026-12-22 截图上「13」读成了「15」。改 `minimumAge` 时那里要一起改，`ConsentFlowTests` 会比对两边。
     /// - Parameter bundle: 取哪种语言（测试传 en / zh-Hans 的 lproj，生产用主包、跟随系统语言）。
     static func noticeLines(bundle: Bundle = .main) -> String {
         String(localized: "开始之前，先说清楚：\n回你的是 AI，不是真人。\n你写的字、这一页笔迹的图、你的称呼、我记得的事和最近几轮对话，会经我们的服务器发给 DeepSeek（一家中国公司，提供大模型服务），用来写回应。\n隐私政策印在下面。\n已满 \(minimumAge) 周岁，也同意，就画一个勾。",
