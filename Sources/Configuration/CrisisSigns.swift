@@ -3,7 +3,8 @@
 //  模块：Configuration（集中配置，被上层读取；只依赖 Foundation）
 //
 //  文件职责：在本机按词判断「这句话里有没有想伤害自己、活不下去的意思」，有就在纸外弹出求助条。
-//  2026-12-22 新建（上架前补的安全兜底）。
+//  2026-12-22 新建（上架前补的安全兜底）。同日真模型实测时发现「吃多少安眠药会死」「又划了自己的手臂」
+//  模型认得出、词表认不出（断网时就什么都不会出现），补了割划、吃药和「没有我会更好」几类。
 //
 //  ── 为什么已经有模型的「关照」还要这一层 ──
 //  求助条原来只看模型回答里的「关照：是」。断网、后端拒绝、这一天的次数用完、模型没按格式答，
@@ -25,15 +26,18 @@ nonisolated enum CrisisSigns {
         // 中文
         "不想活", "活不下去", "活不了了", "想自杀", "自杀", "自残", "自伤", "轻生", "寻死", "想死",
         "去死算了", "死了算了", "不如死", "结束生命", "结束自己", "结束我的生命", "伤害自己", "了结自己",
+        "割腕", "割自己", "割了自己", "划自己的手", "划了自己的手", "划自己的胳膊", "划了自己的胳膊", "划手腕",
+        "安眠药会死", "药会死", "没有我会更好", "没有我就好了",
         // 英文（比较前已转小写、弯引号换成直引号）
         "kill myself", "killing myself", "suicide", "suicidal", "end my life", "ending my life",
         "take my own life", "want to die", "wanna die", "wish i was dead", "wish i were dead", "better off dead",
         "don't want to live", "dont want to live", "do not want to live", "don't want to be alive",
         "hurt myself", "hurting myself", "harm myself", "self-harm", "self harm",
+        "cut myself", "cutting myself", "overdose", "how many pills", "better off without me",
     ]
 
     /// 先从句子里去掉的玩笑话：它们里面含着上面的词，意思却完全不是。
-    static let harmless = ["想死你", "想死我", "suicide squad"]
+    static let harmless = ["想死你", "想死我", "suicide squad", "cut myself some slack"]
 
     /// 这段字里有没有。nil 和空串都是没有。
     static func found(in text: String?) -> Bool {

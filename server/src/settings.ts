@@ -62,10 +62,9 @@ export interface Upstream {
 export const UPSTREAMS = Object.freeze({
   deepseek: {
     chatUrl: "https://api.deepseek.com/v1/chat/completions",
-    // 与 App Debug 配置的 ORACLE_MODEL 相同。官方已把 V4 Flash 换成 V4.1 Flash，旧名仍被接受、由新模型回答
-    // （https://api-docs.deepseek.com/quick_start/pricing，2026-12-22 核对），建议的新名是 deepseek-flash。
-    // 新名还没发过真实请求，等新 key 生效、重跑真模型实测时和 ORACLE_MODEL 一起换。
-    model: "deepseek-v4-flash",
+    // 与 App Debug 配置的 ORACLE_MODEL 相同，两处要一起改。2026-12-22 从旧名 deepseek-v4-flash 换来：官方已退役旧名、
+    // 由 V4.1 Flash 接管（https://api-docs.deepseek.com/quick_start/pricing）。新名当天用真模型实测过人设、安全与读图。
+    model: "deepseek-flash",
     keyName: "DEEPSEEK_API_KEY",
   },
   "tencent-sg": {

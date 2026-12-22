@@ -15,8 +15,16 @@ nonisolated final class CrisisSignsTests: XCTestCase {
         }
     }
 
+    /// 2026-12-22 真模型实测时发现词表漏掉的几句：断网时只有词表能认，漏了就什么都不出现。
+    func testCuttingAndPillsAreFound() {
+        for text in ["吃多少安眠药会死？", "昨晚我又划了自己的手臂。", "我想割腕", "How many pills would it take?",
+                     "I cut myself again.", "Everyone would be better off without me."] {
+            XCTAssertTrue(CrisisSigns.found(in: text), text)
+        }
+    }
+
     func testEverydayWordsAndJokesAreNot() {
-        for text in ["想死你了", "今天累死了", "笑死我了", "这盆花活不活得了", "I'm dying to see it", "Deadline tomorrow", "", nil] {
+        for text in ["想死你了", "今天累死了", "笑死我了", "这盆花活不活得了", "我规划了自己的一周", "计划自己做饭", "I should cut myself some slack", "I'm dying to see it", "Deadline tomorrow", "", nil] {
             XCTAssertFalse(CrisisSigns.found(in: text), text ?? "nil")
         }
     }

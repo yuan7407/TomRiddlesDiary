@@ -100,7 +100,7 @@ xcodebuild -project TomRiddlesDiary.xcodeproj -scheme TomRiddlesDiary \
 bash scripts/repo_check.sh
 ```
 
-预期 `647 tests, 0 failures` 与 `✓ 检查通过`（2026-12-22 在 iPhone Duo 与 iPhone 17 模拟器实测，都跳过 6 条；跳过的是真钥匙串删除、27 才有的识别和两类真模型实测）。真模型实测默认跳过：测人设在 xcodebuild 前加 `TEST_RUNNER_TOM_LIVE_EVAL=1`（`PersonaLiveEvalTests`），测涂鸦与小画加 `TEST_RUNNER_LIVE_ORACLE=1`（`LiveOracleProbeTests`），都会联网花钱。
+预期 `649 tests, 0 failures` 与 `✓ 检查通过`（2026-12-22 在 iPhone Duo 与 iPhone 17 模拟器实测，都跳过 7 条；跳过的是真钥匙串删除、27 才有的识别和两类真模型实测）。真模型实测默认跳过：测人设和安全（示爱、性、危机、问是不是模型 / 真人）在 xcodebuild 前加 `TEST_RUNNER_TOM_LIVE_EVAL=1`（`PersonaLiveEvalTests`，约 20 秒；**跑完要读打印的原话**，机器只拦得住明显的），测涂鸦与小画加 `TEST_RUNNER_LIVE_ORACLE=1`（`LiveOracleProbeTests`），都会联网花钱。
 
 模拟器能跑不等于体验通过：手感、书写节奏、触感、毫米换算和中文识别都必须 Duo 真机主观评审。
 
@@ -258,7 +258,7 @@ App 里的声音**全部由本项目的代码在运行时程序化合成**（滤
 | L1（bundle ID） | ✅ `com.yuan7407.tomriddlesdiary`（测试 target 加 `.tests`）。在开发者后台注册时若被占用再换；改了之后手机上原来的开发版会变成另一个 App，旧记忆不会迁过来 |
 | L2（图标） | ✅ 2026-12-17 改（v2，用户选「④a 旧金纸」）：不再画书封面，改成 TOM'S DIARY 字标 + 墨滴撇号，背景是做旧金纸（暖色渐变、斑驳纸纹、暗角）加四角淡星光。`AppIcon.appiconset` 里三张 1024×1024 不透明方图（不切圆角）：浅色 `AppIcon.png`、深色 `AppIcon-Dark.png`（深棕黑纸 + 金色渐变字）、着色 `AppIcon-Tinted.png`（灰度，系统上色）；透明 / 玻璃外观由系统从这几张推出，没做 Icon Composer 的 `.icon`。字体 Cinzel Decorative Black（Natanael Gama，SIL OFL 1.1，已转曲，包里不含字体文件）；纸纹、星光是代码生成的，没有第三方素材。源图层与生成脚本在本机 `.agents/tasks/icon-v2/`（不进库）。旧的皮面图标与备选 `AppIcon-TomRiddlesDiary` 已删 |
 | L3（显示名） | ✅ Tom Riddle's Diary；简体中文系统下「汤姆·里德尔的日记」（`InfoPlist.xcstrings`） |
-| L4（同意界面） | ✅ 「？」手写同意书，画勾才读，勾按形状本地识别，同意存进加密记忆、可撤回（冥想盆最后一页「撤回同意」）；2026-12-22 起写明回你的是 AI、经我们的服务器、年满 18 周岁，同意书改版后旧的勾作废重问；同意前一个请求都不发 |
+| L4（同意界面） | ✅ 「？」手写同意书，画勾才读，勾按形状本地识别，同意存进加密记忆、可撤回（冥想盆最后一页「撤回同意」）；2026-12-22 起写明回你的是 AI、经我们的服务器、年满 13 周岁，同意书改版后旧的勾作废重问；同意前一个请求都不发 |
 | L5（隐私政策） | ✅ 已起草 `docs/privacy-policy.md` / `.en.md`，逐条对照代码。托管网址、DeepSeek 隐私政策链接、联系方式待定 |
 | L6（加密申报） | ✅ `ITSAppUsesNonExemptEncryption = NO`（只有 HTTPS 与系统 CryptoKit，依据 Apple「Complying with Encryption Export Regulations」）。**待用户确认**：文档写的是「通常豁免」、没点名本地 CryptoKit 加密；年终自我分类报告是否适用未核实 |
 | L7（普通 iPhone 实测） | ✅ 2026-12-16（模拟器）。iPhone 17 模拟器全量测试通过。没有合页的设备系统不报合页姿态，原来开场一直等不到、同意书不出现；现在等 1.5 秒没报就按单页屏处理（有封面、滑开后写同意书）。iPhone 17 与 iPad (A16) 兼容模式实际启动截图过。已知：iPad 兼容模式上同意书第一行压着页眉日期（见 MEMORY 风险） |

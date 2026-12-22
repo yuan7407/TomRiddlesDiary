@@ -22,7 +22,7 @@ This is a diary, not therapy, and it cannot replace a doctor or emergency servic
 
 ### Who can use it?
 
-People aged 18 or older. Companion-style conversations with an AI may not be suitable for some minors. He does not do romance or flirting, and he does not take up sexual topics.
+People aged 13 or older. If you are under 18, get a parent's or guardian's permission first. Companion-style conversations with an AI may not be suitable for some minors. He does not do romance or flirting, and he does not take up sexual topics.
 
 ### What happens if I write about hurting myself?
 
