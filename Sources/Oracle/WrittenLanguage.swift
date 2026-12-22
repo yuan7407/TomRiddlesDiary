@@ -66,7 +66,7 @@ nonisolated enum WrittenLanguage: Equatable, Sendable {
     static let englishIfWritingNote = "手机认出的是英文字母，但它常把画认成乱码。只有图里他写的确实是英文字，你才只用英文回、一个汉字也不要。"
     /// 有图时加的那一句：这一轮如果是画或看不清（没有可跟的文字），回应用哪种语言。
     static func drawingLanguageNote(_ name: String) -> String {
-        "如果他这一轮画的是画、或者你看不清他写了什么，回应那一行用\(name)写。"
+        "如果他这一轮画的是画、或者你看不清他写了什么，回应那一行用\(name)写；「读到」里说他画了什么，也用\(name)（开头的「\(HeardOnPage.drawingPrefix)」照写不变）。"
     }
     /// 语言代码（zh、en、ja……）在中文里叫什么，写进请求给模型看。请求是中文写的，所以按简体中文取名字。
     /// 认不出的代码返回 nil（不写那一句，不编一个名字）。

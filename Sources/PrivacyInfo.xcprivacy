@@ -16,22 +16,22 @@
   · NSPrivacyCollectedDataTypeName：用户告诉他的称呼存进加密记忆（Sources/Data/DiaryMemory.swift
     的 name），并随每轮请求发出。只为让回应能叫出称呼，属 App 功能。
 
-  · 两项都是 Linked = true（用户 2026-12-16 定「关联」，原先填的 false）：Apple 的隐私标签说明把相关
+  · NSPrivacyCollectedDataTypeDeviceID：每次请求带着 App Attest 的 keyId（不支持的设备带随机 Install-Id），我们的服务器
+    长期保存 keyId 与公钥用来验证请求、按台计数（server/src/store-durable.ts 的 keys 表）。2026-12-22 补：
+    建清单时后端还没有，那时确实没有设备标识发出。只为防滥用，属 App 功能，不用于追踪。
+
+  · 三项都是 Linked = true（前两项用户 2026-12-16 定「关联」，原先填的 false；设备标识 2026-12-22 照同一口径）：Apple 的隐私标签说明把相关
     隐私法定义的「个人信息 / 个人数据」视为与用户关联；日记内容和用户给的称呼（可能就是真名）都算。
-    虽然没有账号、也没有设备或用户标识随请求发出，仍按保守口径申报。App Store Connect 里两项也要选
+    没有账号，但设备标识和内容在同一个请求里，也按关联报。App Store Connect 里三项都要选
     「关联」，两边必须一致。Tracking = false：见上。
 
-  · NSPrivacyAccessedAPITypes 为空：按 Apple「Describing use of required reason API」
-    （https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api）
-    与 NSPrivacyAccessedAPIType 列出的五类（FileTimestamp、SystemBootTime、DiskSpace、
-    ActiveKeyboards、UserDefaults）及其 API（creationDate/modificationDate/fileModificationDate/
-    contentModificationDateKey/creationDateKey/stat 系列、systemUptime/mach_absolute_time、
-    volumeAvailableCapacity*Key/volumeTotalCapacityKey/systemFreeSize/systemSize/statfs/statvfs、
-    activeInputModes、UserDefaults/AppStorage）在 Sources/ 里 grep，2026-12-15 无命中。
-    代码里出现的 PKStrokePath.creationDate 是 PencilKit 笔画的落笔时刻，不是清单里的
-    FileAttributeKey.creationDate（文件时间戳），不需声明。
-    以后若用 UserDefaults / @AppStorage（例如保存语言选择），要加
-    NSPrivacyAccessedAPICategoryUserDefaults + CA92.1。
+  · NSPrivacyAccessedAPITypes：只有 UserDefaults 一类，理由 CA92.1（只读写本 App 自己存的值）。存的是界面语言
+    （Sources/Data/LanguagePreference.swift）和声音开关（Sources/Data/SoundPreference.swift），删除全部日记时清掉
+    （Sources/Data/DiaryEraser.swift）。2026-12-22 补：这两样是 12-15 之后加的，清单当时是空的，漏报会被 App Store Connect 拒收。
+    其余四类（FileTimestamp、SystemBootTime、DiskSpace、ActiveKeyboards）在 Sources/ 里没有用到；
+    `PKStrokePath.creationDate` 是 PencilKit 笔画的落笔时刻，不是文件时间戳，不需声明。
+    `Tests/PrivacyManifestTests.swift` 守着「代码用了 UserDefaults，清单里就有这一条」。
+    依据：https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api
 -->
 <plist version="1.0">
 <dict>
@@ -65,8 +65,29 @@
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeDeviceID</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
 	</array>
 	<key>NSPrivacyAccessedAPITypes</key>
-	<array/>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

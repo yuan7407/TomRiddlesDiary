@@ -219,7 +219,7 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
       attestLabel = "bypassed";
     }
 
-    const upstreamBody = buildUpstreamBody(envelope.chat, settings);
+    const upstreamBody = buildUpstreamBody(envelope.chat, settings, config.upstream.model);
     if (!upstreamBody) return plain(json(400, { error: "bad_request" }), attestLabel, dev);
     const turn = await store.takeDailyTurn(dev, day, settings.dailyRequestsPerDevice);
     if (!turn.allowed) return plain(json(429, { error: "daily_limit" }), attestLabel, dev);
@@ -231,7 +231,7 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
       if (!total.allowed) return plain(json(429, { error: "daily_limit" }), attestLabel, dev);
     }
 
-    const result = await callUpstream(upstreamBody, { fetch: deps.fetch, apiKey: config.deepseekApiKey, settings });
+    const result = await callUpstream(upstreamBody, { fetch: deps.fetch, apiKey: config.upstreamApiKey, upstream: config.upstream, settings });
     switch (result.kind) {
       case "ok":
         return plain(

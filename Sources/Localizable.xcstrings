@@ -1,6 +1,23 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "「%@」" : {
+      "comment" : "页脚：他读到的原文，外面加引号",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」"
+          }
+        }
+      }
+    },
     "一天没写了。纸还空着，等你写下一句。" : {
       "comment" : "一天没写日记时的本地通知正文；标题留空，系统会显示 App 名",
       "localizations" : {
@@ -443,19 +460,36 @@
         }
       }
     },
-    "开始之前，先说清楚：\n你写的字、这一页笔迹的图、你的称呼、我记得的事和最近几轮对话，会发给 DeepSeek（一家中国公司，提供大模型服务），用来读懂你、写回应。\n隐私政策印在下面。\n同意，就在纸上画一个勾。" : {
-      "comment" : "开场同意书，由「？」手写：发什么、发给谁、隐私政策在哪、画勾表示同意。四件事都不能少；不写原著人名",
+    "已经撤回，之后什么都不再发出去。想重新开始，就在纸上再画一个勾。" : {
+      "comment" : "冥想盆：刚点过撤回同意以后印的一句",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Before we begin:\nwhat you write, an image of this page, your name, what I remember and our last few exchanges are sent to DeepSeek (a Chinese company providing AI models) so they can be read and answered.\nThe privacy policy is printed below.\nTo agree, draw a check mark on the page."
+            "value" : "Withdrawn. Nothing more will be sent. To start again, draw another check mark on the page."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开始之前，先说清楚：\n你写的字、这一页笔迹的图、你的称呼、我记得的事和最近几轮对话，会发给 DeepSeek（一家中国公司，提供大模型服务），用来读懂你、写回应。\n隐私政策印在下面。\n同意，就在纸上画一个勾。"
+            "value" : "已经撤回，之后什么都不再发出去。想重新开始，就在纸上再画一个勾。"
+          }
+        }
+      }
+    },
+    "开始之前，先说清楚：\n回你的是 AI，不是真人。\n你写的字、这一页笔迹的图、你的称呼、我记得的事和最近几轮对话，会经我们的服务器发给 DeepSeek（一家中国公司，提供大模型服务），用来写回应。\n隐私政策印在下面。\n已满 %lld 周岁，也同意，就画一个勾。" : {
+      "comment" : "开场同意书，由「？」手写：回你的是 AI、发什么、发给谁、隐私政策在哪、年龄、画勾表示同意。六件事都不能少；不写原著人名。占位是最低年龄",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before we begin:\nthe replies come from an AI, not a person.\nWhat you write, an image of this page, your name, what I remember and our last few exchanges go through our server to DeepSeek (a Chinese company providing AI models) to be answered.\nThe privacy policy is printed below.\nIf you are %lld or older and agree, draw a check mark."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始之前，先说清楚：\n回你的是 AI，不是真人。\n你写的字、这一页笔迹的图、你的称呼、我记得的事和最近几轮对话，会经我们的服务器发给 DeepSeek（一家中国公司，提供大模型服务），用来写回应。\n隐私政策印在下面。\n已满 %lld 周岁，也同意，就画一个勾。"
           }
         }
       }
@@ -524,6 +558,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按住上面这几个字，墨线画满才删；中途松手就不删。"
+          }
+        }
+      }
+    },
+    "撤回同意" : {
+      "comment" : "冥想盆最后一页：撤回把日记交给模型读的同意（手写）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdraw consent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撤回同意"
           }
         }
       }
@@ -627,19 +678,19 @@
         }
       }
     },
-    "画一个勾，表示同意。" : {
-      "comment" : "开场同意书下面的印刷体提示",
+    "画一个勾，表示你已满 %lld 周岁并且同意。" : {
+      "comment" : "开场同意书下面的印刷体提示。占位是最低年龄",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Draw a check mark to agree."
+            "value" : "Draw a check mark to confirm you are %lld or older and agree."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "画一个勾，表示同意。"
+            "value" : "画一个勾，表示你已满 %lld 周岁并且同意。"
           }
         }
       }
@@ -657,6 +708,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "盆里还没有对话。写点什么，他会记下。"
+          }
+        }
+      }
+    },
+    "看不清" : {
+      "comment" : "页脚：他没认出你写的字",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "couldn't make it out"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看不清"
           }
         }
       }
@@ -706,6 +774,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "翻开这本日记"
+          }
+        }
+      }
+    },
+    "联系我们，举报回应" : {
+      "comment" : "冥想盆最后一页：打开支持页（手写）",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contact us, report a reply"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "联系我们，举报回应"
           }
         }
       }

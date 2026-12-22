@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildUpstreamBody, callUpstream, slimResponse } from "../src/forward.js";
-import { SETTINGS } from "../src/settings.js";
+import { SETTINGS, UPSTREAMS } from "../src/settings.js";
 import { FAKE_KEY, fakeUpstream, testSettings } from "./helpers.js";
 
 test("buildUpstreamBody：服务端定 model/stream/thinking，丢掉多余字段", () => {
@@ -28,9 +28,10 @@ test("buildUpstreamBody：服务端定 model/stream/thinking，丢掉多余字�
       ],
     },
     SETTINGS,
+    UPSTREAMS.deepseek.model,
   );
   assert.deepEqual(body, {
-    model: SETTINGS.upstreamModel,
+    model: UPSTREAMS.deepseek.model,
     messages: [
       { role: "system", content: "s" },
       {
@@ -49,10 +50,10 @@ test("buildUpstreamBody：服务端定 model/stream/thinking，丢掉多余字�
 
 test("buildUpstreamBody：temperature 夹进范围，max_tokens 取 min", () => {
   const messages = [{ role: "user", content: "hi" }];
-  assert.equal(buildUpstreamBody({ messages, temperature: -1 }, SETTINGS)!.temperature, 0);
-  assert.equal(buildUpstreamBody({ messages, temperature: 3 }, SETTINGS)!.temperature, 1.5);
-  assert.equal(buildUpstreamBody({ messages, max_tokens: 10 }, SETTINGS)!.max_tokens, 10);
-  assert.equal(buildUpstreamBody({ messages, max_tokens: 99999 }, SETTINGS)!.max_tokens, SETTINGS.maxTokensCap);
+  assert.equal(buildUpstreamBody({ messages, temperature: -1 }, SETTINGS, UPSTREAMS.deepseek.model)!.temperature, 0);
+  assert.equal(buildUpstreamBody({ messages, temperature: 3 }, SETTINGS, UPSTREAMS.deepseek.model)!.temperature, 1.5);
+  assert.equal(buildUpstreamBody({ messages, max_tokens: 10 }, SETTINGS, UPSTREAMS.deepseek.model)!.max_tokens, 10);
+  assert.equal(buildUpstreamBody({ messages, max_tokens: 99999 }, SETTINGS, UPSTREAMS.deepseek.model)!.max_tokens, SETTINGS.maxTokensCap);
 });
 
 test("buildUpstreamBody：不合规的形状一律 null", () => {
@@ -71,34 +72,34 @@ test("buildUpstreamBody：不合规的形状一律 null", () => {
     { messages: [{ role: "user", content: "x" }], max_tokens: 0 },
     { messages: [{ role: "user", content: "x" }], max_tokens: 1.5 },
   ];
-  for (const chat of bad) assert.equal(buildUpstreamBody(chat, SETTINGS), null, JSON.stringify(chat));
+  for (const chat of bad) assert.equal(buildUpstreamBody(chat, SETTINGS, UPSTREAMS.deepseek.model), null, JSON.stringify(chat));
 });
 
-const body = buildUpstreamBody({ messages: [{ role: "user", content: "hi" }] }, SETTINGS)!;
+const body = buildUpstreamBody({ messages: [{ role: "user", content: "hi" }] }, SETTINGS, UPSTREAMS.deepseek.model)!;
 
 test("callUpstream：200 只取 content 与 finish_reason", async () => {
   const up = fakeUpstream(() => ({ kind: "ok", content: "回应", finishReason: "length" }));
-  const result = await callUpstream(body, { fetch: up.fetch, apiKey: FAKE_KEY, settings: SETTINGS });
+  const result = await callUpstream(body, { fetch: up.fetch, apiKey: FAKE_KEY, upstream: UPSTREAMS.deepseek, settings: SETTINGS });
   assert.deepEqual(result, { kind: "ok", status: 200, content: "回应", finishReason: "length" });
   assert.equal(slimResponse("回应", "length"), '{"choices":[{"message":{"content":"回应"},"finish_reason":"length"}]}');
 });
 
 test("callUpstream：非 200 只回状态码；200 但格式不对 → bad_response；连不上 → network；超时 → timeout", async () => {
   const http = fakeUpstream(() => ({ kind: "status", status: 401, body: "upstream says: key invalid" }));
-  assert.deepEqual(await callUpstream(body, { fetch: http.fetch, apiKey: FAKE_KEY, settings: SETTINGS }), { kind: "http_error", status: 401 });
+  assert.deepEqual(await callUpstream(body, { fetch: http.fetch, apiKey: FAKE_KEY, upstream: UPSTREAMS.deepseek, settings: SETTINGS }), { kind: "http_error", status: 401 });
 
   const weird = fakeUpstream(() => ({ kind: "status", status: 200, body: '{"choices":[]}' }));
-  assert.deepEqual(await callUpstream(body, { fetch: weird.fetch, apiKey: FAKE_KEY, settings: SETTINGS }), { kind: "bad_response", status: 200 });
+  assert.deepEqual(await callUpstream(body, { fetch: weird.fetch, apiKey: FAKE_KEY, upstream: UPSTREAMS.deepseek, settings: SETTINGS }), { kind: "bad_response", status: 200 });
 
   const notJson = fakeUpstream(() => ({ kind: "status", status: 200, body: "<html>" }));
-  assert.deepEqual(await callUpstream(body, { fetch: notJson.fetch, apiKey: FAKE_KEY, settings: SETTINGS }), { kind: "bad_response", status: 200 });
+  assert.deepEqual(await callUpstream(body, { fetch: notJson.fetch, apiKey: FAKE_KEY, upstream: UPSTREAMS.deepseek, settings: SETTINGS }), { kind: "bad_response", status: 200 });
 
   const down = fakeUpstream(() => ({ kind: "throw" }));
-  assert.deepEqual(await callUpstream(body, { fetch: down.fetch, apiKey: FAKE_KEY, settings: SETTINGS }), { kind: "network", status: 0 });
+  assert.deepEqual(await callUpstream(body, { fetch: down.fetch, apiKey: FAKE_KEY, upstream: UPSTREAMS.deepseek, settings: SETTINGS }), { kind: "network", status: 0 });
 
   const hang = fakeUpstream(() => ({ kind: "hang" }));
   assert.deepEqual(
-    await callUpstream(body, { fetch: hang.fetch, apiKey: FAKE_KEY, settings: testSettings({ upstreamTimeoutMs: 10 }) }),
+    await callUpstream(body, { fetch: hang.fetch, apiKey: FAKE_KEY, upstream: UPSTREAMS.deepseek, settings: testSettings({ upstreamTimeoutMs: 10 }) }),
     { kind: "timeout", status: 0 },
   );
 });

@@ -162,13 +162,44 @@ nonisolated final class PensieveTests: XCTestCase {
         let last = try XCTUnwrap(book().pages.last)
         let actions = last.targets.map(\.action)
         XCTAssertEqual(actions, [.language(.system), .language(.simplifiedChinese), .language(.english),
-                                 .sound(true), .sound(false), .erase])
+                                 .sound(true), .sound(false), .contact, .erase])
         XCTAssertTrue(last.texts.contains(PensieveLook.soundTitle), "声音那一节要有标题")
         let erase = try XCTUnwrap(last.targets.last)
         XCTAssertEqual(erase.region.bottom, column.height, accuracy: 0.5, "「删除全部日记」贴着栏底")
         let options = last.targets.dropLast().map(\.region)
         XCTAssertTrue(options.allSatisfy { !$0.intersects(erase.region) })
         XCTAssertTrue(zip(options, options.dropFirst()).allSatisfy { $0.bottom <= $1.top }, "选项一行一行往下，不叠在一起")
+    }
+
+    /// 已经同意时才有「撤回同意」，排在「删除全部日记」上面、不叠在一起；没有可撤回的同意就没有这一行。
+    func testWithdrawConsentAppearsOnlyWhenThereIsConsent() throws {
+        XCTAssertFalse(try book().pages.flatMap(\.targets).contains { $0.action == .withdrawConsent })
+        for size in [(width: 360.0, height: 500.0), (width: 300.0, height: 420.0)] {
+            let made = try PensievePages.make(name: "Harry", summary: nil, archive: longArchive(rounds: 3),
+                                              columnWidth: size.width, columnHeight: size.height,
+                                              calendar: Calendar(identifier: .gregorian), canWithdrawConsent: true)
+            let targets = made.pages.flatMap(\.targets)
+            XCTAssertEqual(targets.filter { $0.action == .withdrawConsent }.count, 1)
+            XCTAssertEqual(targets.last?.action, .erase, "删除永远在最后")
+            for page in made.pages {
+                if let withdraw = page.targets.first(where: { $0.action == .withdrawConsent }),
+                   let erase = page.targets.first(where: { $0.action == .erase }) {
+                    XCTAssertLessThanOrEqual(withdraw.region.bottom, erase.region.top, "撤回和删除叠在一起，会点错")
+                }
+            }
+        }
+    }
+
+    /// 日期跟界面语言。
+    func testDatesFollowTheInterfaceLanguage() throws {
+        func texts(chinese: Bool) throws -> String {
+            try PensievePages.make(name: nil, summary: nil, archive: longArchive(rounds: 1), columnWidth: column.width,
+                                   columnHeight: column.height, calendar: Calendar(identifier: .gregorian), chinese: chinese)
+                .pages.flatMap(\.texts).joined()
+        }
+        XCTAssertTrue(try texts(chinese: true).contains("星期"))
+        XCTAssertFalse(try texts(chinese: false).contains("星期"))
+        XCTAssertTrue(try texts(chinese: false).contains("December"))
     }
 
     // MARK: 盆的数据

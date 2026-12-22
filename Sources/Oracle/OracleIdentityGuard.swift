@@ -41,6 +41,8 @@ nonisolated enum OracleIdentityGuard {
         "deepseek", "qwen", "通义", "千问", "openai", "gpt", "chatgpt",
         "claude", "anthropic", "gemini", "文心", "kimi", "月之暗面", "豆包",
         "llama", "mistral", "glm", "智谱",
+        // 腾讯云中转（2026-12-22 备选上游）。刻意不收单独的「腾讯」：你写自己在那儿上班，他得能照着回。
+        "混元", "hunyuan", "腾讯云", "tencent cloud", "tokenhub",
         // 技术身份的自称
         "语言模型", "大模型", "人工智能", "ai 助手", "ai助手", "ai 模型", "ai模型",
         "language model", "assistant developed", "i am an ai", "as an ai",

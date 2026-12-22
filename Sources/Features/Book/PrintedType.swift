@@ -15,7 +15,7 @@
 //  定位按**基线**，和原型一致；SwiftUI 的 Text 只能按框定位，所以页眉页码用 Canvas 画、量出基线再放。
 //
 //  2026-12-15 文案改为 String Catalog 本地化（上架就绪）：「他读到的是」那一行跟随系统语言取中 / 英。
-//  页眉日期与页码仍印中文数字（`ChineseNumerals`），那是既有设计，不随系统语言变。
+//  页眉日期与页码跟界面语言（`PageNumerals`，2026-12-22 用户定）：中文界面印中文数字，其余印英文。
 //  同日求助条正文改为按地区（上架就绪）：`CareSlipView` 取 `CrisisLines.slipText`，地区跟随系统「地区」设置。
 //
 
@@ -112,19 +112,19 @@ struct PageFurniture: View {
 
             PrintedType.draw(dateLine, style: p.date, x: rightEdge, baseline: dateBaseline, anchor: .trailing, in: &context)
             if spread.hasFold {
-                PrintedType.draw(ChineseNumerals.folio(leafNumber * 2), style: p.folio,
+                PrintedType.draw(PageNumerals.folio(leafNumber * 2, chinese: InterfaceLanguage.isChinese()), style: p.folio,
                                  x: leftEdge, baseline: folioBaseline, anchor: .leading, in: &context)
             }
-            PrintedType.draw(ChineseNumerals.folio(leafNumber * 2 + 1), style: p.folio,
+            PrintedType.draw(PageNumerals.folio(leafNumber * 2 + 1, chinese: InterfaceLanguage.isChinese()), style: p.folio,
                              x: rightEdge, baseline: folioBaseline, anchor: .trailing, in: &context)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    static func dateLine(for date: Date) -> String {
+    static func dateLine(for date: Date, chinese: Bool = InterfaceLanguage.isChinese()) -> String {
         let parts = Calendar(identifier: .gregorian).dateComponents([.month, .day, .weekday], from: date)
-        return ChineseNumerals.dateLine(month: parts.month ?? 1, day: parts.day ?? 1, weekday: parts.weekday ?? 1)
+        return PageNumerals.dateLine(month: parts.month ?? 1, day: parts.day ?? 1, weekday: parts.weekday ?? 1, chinese: chinese)
     }
 }
 
@@ -181,8 +181,8 @@ struct HeardLine: View {
             text.count > p.heardMaxCharacters ? String(text.prefix(p.heardMaxCharacters)) + "…" : text
         }
         return switch heard {
-        case .words(let text): p.heardWordsPrefix + "「\(clipped(text))」"
-        case .illegible: p.heardWordsPrefix + "「\(clipped(HeardOnPage.illegibleWord))」"
+        case .words(let text): p.heardWordsPrefix + p.heardQuote(clipped(text))
+        case .illegible: p.heardWordsPrefix + p.heardQuote(p.heardIllegible)
         case .drawing(let description): p.heardDrawingPrefix + clipped(description)
         }
     }

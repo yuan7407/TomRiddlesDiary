@@ -10,6 +10,17 @@ import XCTest
 @testable import TomRiddlesDiary
 
 nonisolated final class ChineseNumeralsTests: XCTestCase {
+    /// 界面语言决定用哪一套（`PageNumerals`、`InterfaceLanguage`，2026-12-22）。
+    func testPageNumeralsFollowTheInterfaceLanguage() {
+        XCTAssertEqual(PageNumerals.dateLine(month: 11, day: 17, weekday: 3, chinese: false), "Tuesday, 17 November")
+        XCTAssertEqual(PageNumerals.dateLine(month: 11, day: 17, weekday: 3, chinese: true), "十一月十七日　星期二")
+        XCTAssertEqual(PageNumerals.dateLine(month: 13, day: 1, weekday: 9, chinese: false), "?, 1 13", "越界照实写，不编")
+        XCTAssertEqual(PageNumerals.folio(12, chinese: false), "12")
+        XCTAssertEqual(PageNumerals.folio(12, chinese: true), "一二")
+        XCTAssertTrue(InterfaceLanguage.isChinese("zh-Hans"))
+        for other in ["en", "ja", nil] { XCTAssertFalse(InterfaceLanguage.isChinese(other)) }
+    }
+
     func testSpokenNumbersAcrossTheTrickyBoundaries() {
         let expected: [Int: String] = [0: "〇", 7: "七", 10: "十", 11: "十一", 17: "十七", 20: "二十", 21: "二十一", 30: "三十", 31: "三十一", 99: "九十九"]
         for (value, text) in expected {

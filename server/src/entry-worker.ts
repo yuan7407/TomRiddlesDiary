@@ -1,7 +1,7 @@
 // entry-worker.ts — Cloudflare Workers 入口（海外后端 + 隐私政策页 + 支持页）
 //
 // 所属：server/ Workers 专用入口，Node 侧不编译它；由 wrangler 自带的 esbuild 打包。
-// 职责：从 Workers 的 env 取四个部署变量、装配同一份 createApp，并导出 Durable Object 类 BackendState。
+// 职责：从 Workers 的 env 取部署变量、装配同一份 createApp，并导出 Durable Object 类 BackendState。
 // 为什么配置按 isolate 缓存：Workers 没有「启动」这一步，env 在一个 isolate 里不变；
 // 第一次处理请求时加载并打一行 attest 状态（wrangler tail 能看到），之后复用。
 // 为什么 Durable Object stub 与 app 每个请求现做：Workers 不允许一个请求里创建的 I/O 对象
@@ -20,7 +20,9 @@ export { BackendState };
 
 interface Env {
   STATE: DurableObjectNamespace<BackendState>;
+  UPSTREAM?: string;
   DEEPSEEK_API_KEY?: string;
+  TOKENHUB_API_KEY?: string;
   LOG_HASH_SALT?: string;
   APPLE_TEAM_ID?: string;
   ATTEST_BYPASS_UNTIL?: string;
@@ -31,7 +33,9 @@ let cachedConfig: Config | null = null;
 function configFor(env: Env): Config {
   if (cachedConfig) return cachedConfig;
   const table: EnvTable = {
+    UPSTREAM: env.UPSTREAM,
     DEEPSEEK_API_KEY: env.DEEPSEEK_API_KEY,
+    TOKENHUB_API_KEY: env.TOKENHUB_API_KEY,
     LOG_HASH_SALT: env.LOG_HASH_SALT,
     APPLE_TEAM_ID: env.APPLE_TEAM_ID,
     ATTEST_BYPASS_UNTIL: env.ATTEST_BYPASS_UNTIL,

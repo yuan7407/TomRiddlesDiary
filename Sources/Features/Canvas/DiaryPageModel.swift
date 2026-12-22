@@ -67,7 +67,7 @@
 //  纸上印 `.notConsented` 那句话。闸门只放这一处，不再在 provider 外面包一层：未同意的这一轮要被当成
 //  「画勾的尝试」处理，只有模型知道这件事。
 //  同意书书写中你落笔，不冻结（对决策 14 的唯一例外）：冻结会让同意书半截停住、这次启动再也看不全，
-//  却要求你画勾表示同意。撤回走 `revokeSharingConsent()`（入口在冥想盆，另一条分支做）。
+//  却要求你画勾表示同意。撤回走 `revokeSharingConsent()`（入口在冥想盆最后一页，2026-12-22 接上）。
 //
 //  2026-12-16 集成复审修两处撤回的时序洞：撤回发生在成页识别期间时，`askSoul` 发出前再看一次同意；
 //  撤回发生在等回应期间时，回应照常写，压记忆那个新请求由 `SoulMemory.foldIfNeeded` 拦下。
@@ -802,6 +802,11 @@ final class DiaryPageModel {
     ///   - deviceText: 手机自己认出的字（系统识别，读不出时是 Vision 的）。可能为 nil 或认错。
     ///   - handwriting: 这一轮笔迹的图（R3）。有图时手机没认出字也照样问：图才是他写的东西。
     private func askSoul(strokeCount: Int, manner: WritingManner?, deviceText: String?, handwriting: Data?) async {
+        // 求助条的本机兜底（2026-12-22，见 `CrisisSigns`）：放在所有「不问他」的分支之前——没有 provider、
+        // 断网、次数用完时模型那一行「关照」根本不会来，而这一判断不联网，认出字就能做。
+        // 没同意（或撤回了）的那几轮到不了这里：那时连手机本机的识别都不做（见 `commit()` 的闸门），隐私政策第 9 条照实写了。
+        let careSeenHere = CrisisSigns.found(in: deviceText)
+        if careSeenHere { needsCare = true }
         // 发出去之前再看一次同意：`commit()` 开头的闸门之后还要等识别和 Vision（可能好几秒），
         // 用户在这段时间里撤回了同意，这一轮就一个字都不能发（2026-12-16 集成复审修）。
         guard memory.hasSharingConsent else {
@@ -860,7 +865,8 @@ final class DiaryPageModel {
 
         // 他读到了什么、这句话的分量、要不要关照（R3 七行回答）。读到的那句印在他那页的页脚（P9）。
         heard = spoken.heardOnPage
-        needsCare = spoken.needsCare
+        // 三处任何一处说有就出：模型的「关照」、手机认出的字、模型看图读到的字（手机没认出来、模型又忘了标的那种）。
+        needsCare = spoken.needsCare || careSeenHere || CrisisSigns.found(in: spoken.heard)
         // 开场白只告诉他一次：这一轮已经带过了。
         openingSaid = nil
         // 记下这一轮，下一轮他才接得上话（原型：只有读到了字的轮次才记）；攒够了就请模型压一次（K4）。
@@ -885,7 +891,7 @@ final class DiaryPageModel {
         }
         // 小画（V2）：模型只是建议，本地再拦危机轮次、清单外与限频。
         let vignetteLabel = VignetteGate.decide(
-            label: spoken.vignette, needsCare: spoken.needsCare, known: Set(vignettes?.labels ?? []),
+            label: spoken.vignette, needsCare: needsCare, known: Set(vignettes?.labels ?? []),
             roundsSinceLast: roundsSinceVignette, minimumRoundsBetween: VignetteLook.minimumRoundsBetween
         )
         #if DEBUG
@@ -948,7 +954,7 @@ final class DiaryPageModel {
 
     /// 他认出你这一轮写的是什么（七行回答的「读到」，分成字 / 画 / 看不清，R4）。新的一轮成页时清掉。
     private(set) var heard: HeardOnPage?
-    /// 他觉得你需要真人的帮助（「关照：是」）。界面在纸外弹出求助条；你点「知道了」就收起。
+    /// 你可能需要真人的帮助（模型的「关照：是」，或本机的 `CrisisSigns`）。界面在纸外弹出求助条；你点「知道了」就收起。
     private(set) var needsCare = false
 
     func dismissCare() { needsCare = false }
@@ -1127,7 +1133,7 @@ final class DiaryPageModel {
     /// 还没同意把日记交给模型服务读。true 时一个请求都不发，翻开本子他先写同意书。
     var needsSharingConsent: Bool { !memory.hasSharingConsent }
 
-    /// 撤回同意（给冥想盆里的「撤回同意」入口调，那个入口在另一条分支做）。
+    /// 撤回同意（冥想盆最后一页的「撤回同意」调它）。
     ///
     /// 调它之后：下一轮起不再发任何请求（不识别、不画快照、不问他），纸上印 `.notConsented` 那句话；
     /// 在纸上再画一个勾就重新同意。下次翻开本子会重新写同意书。立刻存进加密记忆。

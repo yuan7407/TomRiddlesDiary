@@ -102,9 +102,9 @@ nonisolated extension DiaryMemory {
 
 // MARK: 同意把日记交给模型服务读（上架就绪，审核准则 5.1.2(i)）
 nonisolated extension DiaryMemory {
-    /// 用户在纸上画了勾：记下同意的时刻。
-    mutating func grantSharingConsent(at date: Date) {
-        sharingConsent = SharingConsent(agreedAt: date)
+    /// 用户在纸上画了勾：记下同意的时刻和同意的是哪一版同意书。
+    mutating func grantSharingConsent(at date: Date, noticeVersion: Int = ConsentSettings.noticeVersion) {
+        sharingConsent = SharingConsent(agreedAt: date, noticeVersion: noticeVersion)
     }
 
     /// 撤回同意：从下一轮起一个请求都不发，下次翻开本子重新问。

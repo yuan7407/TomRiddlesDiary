@@ -11,7 +11,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fromBase64, toBase64, utf8 } from "../src/bytes.js";
-import { SETTINGS } from "../src/settings.js";
+import { SETTINGS, UPSTREAMS } from "../src/settings.js";
 import { MemoryStore } from "../src/store-memory.js";
 import sample from "./fixtures/apple-attestation-sample.json" with { type: "json" };
 import {
@@ -91,10 +91,10 @@ test("上游收到的是服务端拼的体：model、thinking、max_tokens、tem
   const res = await handle(chatRequest(chatEnvelope(await getChallenge(handle), chat), { "X-TRD-Install-Id": INSTALL_ID }));
   assert.equal(res.status, 200);
   const call = upstream.calls[0]!;
-  assert.equal(call.url, SETTINGS.upstreamChatUrl);
+  assert.equal(call.url, UPSTREAMS.deepseek.chatUrl);
   assert.equal(call.headers.authorization, `Bearer ${FAKE_KEY}`);
   assert.deepEqual(Object.keys(call.body).sort(), ["max_tokens", "messages", "model", "stream", "temperature", "thinking"]);
-  assert.equal(call.body.model, SETTINGS.upstreamModel);
+  assert.equal(call.body.model, UPSTREAMS.deepseek.model);
   assert.equal(call.body.max_tokens, SETTINGS.maxTokensCap);
   assert.equal(call.body.temperature, SETTINGS.temperatureRange[1]);
   assert.equal(call.body.stream, false);

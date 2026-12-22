@@ -19,6 +19,21 @@ test("缺 DEEPSEEK_API_KEY 报错，信息里只有变量名、没有盐的值",
   );
 });
 
+test("UPSTREAM：空 = deepseek；切到腾讯云就只认 TOKENHUB_API_KEY；写错名字直接报错，不退回默认", () => {
+  assert.equal(loadConfig(base, T0, T0).upstreamName, "deepseek");
+  assert.throws(
+    () => loadConfig({ ...base, UPSTREAM: "tencent-sg" }, T0, T0),
+    (error: unknown) => error instanceof ConfigError && error.message.includes("TOKENHUB_API_KEY") && !error.message.includes(FAKE_KEY),
+  );
+  const config = loadConfig({ ...base, UPSTREAM: "tencent-sg", TOKENHUB_API_KEY: "fake-tokenhub" }, T0, T0);
+  assert.equal(config.upstreamApiKey, "fake-tokenhub");
+  assert.match(config.upstream.chatUrl, /^https:\/\/tokenhub-intl\./);
+  assert.match(describeAttestStatus(config), /上游：tencent-sg/);
+  for (const wrong of ["tencent", "constructor", "https://example.com"]) {
+    assert.throws(() => loadConfig({ ...base, UPSTREAM: wrong }, T0, T0), ConfigError);
+  }
+});
+
 test("缺 LOG_HASH_SALT 报错，信息里没有 key 的值", () => {
   assert.throws(
     () => loadConfig({ DEEPSEEK_API_KEY: FAKE_KEY, LOG_HASH_SALT: "   " }, T0, T0),

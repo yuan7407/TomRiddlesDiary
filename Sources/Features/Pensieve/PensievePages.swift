@@ -6,8 +6,9 @@
 //
 //  ── 排什么、按什么顺序 ──
 //  · 第一页「他记得的」：他叫你什么、「记得的事」（`DiaryMemory`）。
-//  · 之后按 `ConversationArchive.sections`：主题标题，每天一行日期（`ChineseNumerals.dateLine`），每一轮你那句（褐墨）与他那句。
-//  · 最后一页：语言三项、声音开着 / 关着两项（2026-12-17，决策 100 的开关界面），最底下一行「删除全部日记」（计划 Q4/Q5）。
+//  · 之后按 `ConversationArchive.sections`：主题标题，每天一行日期（`PageNumerals.dateLine`，跟界面语言），每一轮你那句（褐墨）与他那句。
+//  · 最后一页：语言三项、声音开着 / 关着两项（2026-12-17，决策 100 的开关界面）、「联系我们，举报回应」与已经同意时的「撤回同意」（2026-12-22），
+//    最底下一行「删除全部日记」（计划 Q4/Q5）。
 //    这几行是可以点的（`PensieveTarget`）。声音和语言用同一种样子：一节标题、几行选项、当前项下面一道墨线。
 //  全部是他的手写（用户要「全部手绘」）：他的字走 `GlyphStrokeLayout` + `ReplyComposer.hand(seed:)` 的手排 + `StrokePipeline` 手绘化，
 //  和他写在纸上的字同一套；你那句同样排成笔画，但用沉进纸里的褐墨画（`InkImpression`），一眼分得出谁说的。
@@ -29,6 +30,10 @@ nonisolated struct PensieveTarget: Equatable, Sendable {
         case language(AppLanguage)
         /// 声音开（true）或关（false）。点了当场生效，接 `DiarySound.setEnabled(_:)`。
         case sound(Bool)
+        /// 打开支持页：联系我们、举报一句不合适的回应。
+        case contact
+        /// 撤回「把日记交给模型读」的同意。点了当场生效，接 `DiaryPageModel.revokeSharingConsent()`。
+        case withdrawConsent
         case erase
     }
 
@@ -61,6 +66,8 @@ nonisolated enum PensievePages {
     ///   - columnWidth: 一栏的宽（点）。对开时取两栏里窄的那个。
     ///   - columnHeight: 一栏的高（点）。
     ///   - calendar: 按哪个日历切天、写日期。
+    ///   - canWithdrawConsent: 现在有没有可撤回的同意。没有就不排「撤回同意」那一行。
+    ///   - chinese: 日期写中文还是英文（界面语言，`InterfaceLanguage`）。
     /// - Throws: 字形数据本身读不出来（`GlyphStrokeLookupFailure.resourceUnavailable`）；或一栏连一行字都放不下。
     static func make(
         name: String?,
@@ -68,7 +75,9 @@ nonisolated enum PensievePages {
         archive: ConversationArchive,
         columnWidth: Double,
         columnHeight: Double,
-        calendar: Calendar
+        calendar: Calendar,
+        canWithdrawConsent: Bool = false,
+        chinese: Bool = InterfaceLanguage.isChinese()
     ) throws -> PensieveBook {
         let look = PensieveLook.self
         let entry = entryGlyph, title = titleGlyph
@@ -88,7 +97,7 @@ nonisolated enum PensievePages {
                                 gapInGlyphs: look.sectionGapInGlyphs, startsNewPage: index == 0))
             for day in section.days {
                 let parts = calendar.dateComponents([.month, .day, .weekday], from: day.day)
-                let line = ChineseNumerals.dateLine(month: parts.month ?? 1, day: parts.day ?? 1, weekday: parts.weekday ?? 1)
+                let line = PageNumerals.dateLine(month: parts.month ?? 1, day: parts.day ?? 1, weekday: parts.weekday ?? 1, chinese: chinese)
                 blocks.append(Block(text: line, ink: .his, glyph: entry))
                 for turn in day.turns {
                     let you: String = switch turn.kind {
@@ -116,6 +125,12 @@ nonisolated enum PensievePages {
         for (on, text) in [(true, look.soundOn), (false, look.soundOff)] {
             blocks.append(Block(text: text, ink: .his, glyph: entry, gapInGlyphs: look.optionGapInGlyphs,
                                 target: .sound(on), splittable: false))
+        }
+        blocks.append(Block(text: look.contactEntry, ink: .his, glyph: entry, gapInGlyphs: look.sectionGapInGlyphs,
+                            target: .contact, splittable: false))
+        if canWithdrawConsent {
+            blocks.append(Block(text: look.withdrawEntry, ink: .his, glyph: entry,
+                                target: .withdrawConsent, splittable: false))
         }
         blocks.append(Block(text: look.eraseEntry, ink: .his, glyph: entry, target: .erase, splittable: false,
                             anchoredToBottom: true))

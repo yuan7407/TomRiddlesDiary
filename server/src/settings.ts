@@ -27,10 +27,6 @@ export interface Settings {
   readonly temperatureRange: readonly [number, number];
   /** 等上游回应的最长时间（毫秒）。超时回 504 upstream_timeout。 */
   readonly upstreamTimeoutMs: number;
-  /** 上游 Chat Completions 地址（完整 URL）。 */
-  readonly upstreamChatUrl: string;
-  /** 上游模型名。客户端发来的 model 一律丢弃，只用这个。 */
-  readonly upstreamModel: string;
   /** App 的 bundle ID，App Attest 校验 App ID = TeamID.bundleID 时用。 */
   readonly appleBundleId: string;
   /** 接受哪些 App Attest 环境（aaguid 对应的环境名）。 */
@@ -40,6 +36,51 @@ export interface Settings {
   /** Node 收到 SIGTERM 后最多等未完成连接多久就落盘退出（毫秒）。 */
   readonly nodeShutdownGraceMs: number;
 }
+
+/** 一家能用的上游（Chat Completions 形状）。 */
+export interface Upstream {
+  /** 完整 URL。 */
+  readonly chatUrl: string;
+  /** 模型名。客户端发来的 model 一律丢弃，只用这个。 */
+  readonly model: string;
+  /** 这家的 key 放在哪个 secret 里。每家一个名字：切过去时不会拿错另一家的 key。 */
+  readonly keyName: string;
+}
+
+/**
+ * 能切换的上游。部署变量 `UPSTREAM` 选一个，空 = `deepseek`。
+ *
+ * 为什么是写死的几家而不是「填任意网址」：日记内容发给谁，同意书和隐私政策里写的是具体公司名；
+ * 能随手填网址，就能在没改文案的情况下把日记发到别处。换一家要同步改的文案清单见 server/README.md「换上游」。
+ *
+ * 请求体三家通用：都收 `image_url` 里的 data:image/png;base64，都认 `thinking: {type:"disabled"}`。
+ * - deepseek：2026-11-17 用真实请求确认过。
+ * - tencent-sg / tencent-us（腾讯云国际站 TokenHub，2026-12-22 加）：**只对过文档，没发过真实请求**。
+ *   地址与 key 按地域独立（https://www.tencentcloud.com/document/product/1300/78941），图片格式见 /1300/82345，关思考见 /1300/80637。
+ *   模型选腾讯自己的 hy4-flash：能读图，不涉及第三方模型厂商。人设是照 DeepSeek 调的，切过去前要重跑真模型实测。
+ */
+export const UPSTREAMS = Object.freeze({
+  deepseek: {
+    chatUrl: "https://api.deepseek.com/v1/chat/completions",
+    // 与 App Debug 配置的 ORACLE_MODEL 相同。官方已把 V4 Flash 换成 V4.1 Flash，旧名仍被接受、由新模型回答
+    // （https://api-docs.deepseek.com/quick_start/pricing，2026-12-22 核对），建议的新名是 deepseek-flash。
+    // 新名还没发过真实请求，等新 key 生效、重跑真模型实测时和 ORACLE_MODEL 一起换。
+    model: "deepseek-v4-flash",
+    keyName: "DEEPSEEK_API_KEY",
+  },
+  "tencent-sg": {
+    chatUrl: "https://tokenhub-intl.tencentcloudmaas.com/v1/chat/completions",
+    model: "hy4-flash",
+    keyName: "TOKENHUB_API_KEY",
+  },
+  "tencent-us": {
+    chatUrl: "https://tokenhub-us.tencentcloudmaas.com/v1/chat/completions",
+    model: "hy4-flash",
+    keyName: "TOKENHUB_API_KEY",
+  },
+} as const satisfies Record<string, Upstream>);
+
+export type UpstreamName = keyof typeof UPSTREAMS;
 
 /** App Attest 的两种环境，由 authenticatorData 的 aaguid 决定。 */
 export type AttestEnvironment = "production" | "development";
@@ -70,10 +111,6 @@ export const SETTINGS: Settings = Object.freeze({
   // 必须小于客户端单次请求超时 20 秒（InteractionSettings.oracleRequest.timeout），
   // 这样客户端收到的是我们明确的 504，而不是自己超时的「连不上」。留 2 秒给网络往返。
   upstreamTimeoutMs: 18000,
-  // 决策 4：供应商名只出现在这一处集中配置。
-  upstreamChatUrl: "https://api.deepseek.com/v1/chat/completions",
-  // 与 App Debug 配置的 ORACLE_MODEL 相同。
-  upstreamModel: "deepseek-v4-flash",
   // 用户决定的正式 bundle ID（另一个运行在 App 侧改）。
   appleBundleId: "com.yuan7407.tomriddlesdiary",
   // Apple 文档：分发到 TestFlight / App Store 后忽略 entitlement、一律用 production。

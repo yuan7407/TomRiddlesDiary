@@ -78,8 +78,9 @@ final class SoulMemory {
 
     // MARK: 同意把日记交给模型服务读（上架就绪）
 
-    /// 用户同意了吗。false 时 `DiaryPageModel` 一个请求都不发。
-    var hasSharingConsent: Bool { remembered.sharingConsent != nil }
+    /// 用户同意了**当前这一版**同意书吗。false 时 `DiaryPageModel` 一个请求都不发。
+    /// 同意的是旧版不算：旧版没写明的事（AI 身份、年龄），不能当成他已经同意了。
+    var hasSharingConsent: Bool { remembered.sharingConsent?.noticeVersion == ConsentSettings.noticeVersion }
     /// 哪一刻同意的。nil = 还没同意或已撤回。
     var sharingConsentedAt: Date? { remembered.sharingConsent?.agreedAt }
 

@@ -351,6 +351,21 @@ nonisolated final class ConsentFlowTests: XCTestCase {
         XCTAssertFalse(SoulMemory(vault: vault).hasSharingConsent, "撤回没有存下来")
     }
 
+    /// 按旧版同意书画过的勾不算数：那一版没写「回你的是 AI」和年龄。时间照旧读得出，但一个请求都不发，要重新问。
+    @MainActor
+    func testConsentToAnOlderNoticeDoesNotCount() throws {
+        let old = Data(#"{"turns":[],"sharingConsent":{"agreedAt":787000000}}"#.utf8)
+        let decoded = try JSONDecoder().decode(DiaryMemory.self, from: old)
+        XCTAssertNotNil(decoded.sharingConsent, "旧记录应当读得出来")
+        XCTAssertNil(decoded.sharingConsent?.noticeVersion)
+        let vault = MemoryVault(fileURL: tempFile(), keys: KeyBox())
+        try vault.save(decoded)
+        let memory = SoulMemory(vault: vault)
+        XCTAssertFalse(memory.hasSharingConsent, "旧版同意书的勾被当成了现在的同意")
+        memory.grantSharingConsent(at: Date())
+        XCTAssertTrue(SoulMemory(vault: vault).hasSharingConsent)
+    }
+
     /// 上架就绪之前写下的记忆文件没有 `sharingConsent` 这个键：照样读得出，读出来是「还没同意」。
     func testOldMemoryFileWithoutTheConsentKeyStillReads() throws {
         let old = Data(#"{"name":"Harry","turns":[{"you":"我叫 Harry","him":"Harry。"}]}"#.utf8)
@@ -463,14 +478,16 @@ nonisolated final class ConsentFlowTests: XCTestCase {
 
     // MARK: ⑥ 同意书中英两版在三种屏幕上都排得下
 
-    /// 同意书必须说清的四件事。英文和中文各自检查，措辞缩短时也不许少。
+    /// 同意书必须说清的六件事（见 `ConsentSettings` 文件头）。英文和中文各自检查，措辞缩短时也不许少。
     func testNoticeSaysWhatWhoWhereAndHow() {
         let zh = ConsentSettings.noticeLines(bundle: localizedBundle("zh-Hans"))
-        for part in ["你写的字", "笔迹的图", "称呼", "我记得的事", "最近几轮对话", "DeepSeek", "中国公司", "大模型", "隐私政策", "画一个勾"] {
+        for part in ["AI", "不是真人", "你写的字", "笔迹的图", "称呼", "我记得的事", "最近几轮对话", "我们的服务器", "DeepSeek", "中国公司", "大模型",
+                     "隐私政策", "\(ConsentSettings.minimumAge) 周岁", "画一个勾"] {
             XCTAssertTrue(zh.contains(part), "中文同意书少了「\(part)」")
         }
         let en = ConsentSettings.noticeLines(bundle: localizedBundle("en"))
-        for part in ["what you write", "image", "name", "what I remember", "exchanges", "DeepSeek", "Chinese company", "AI models", "privacy policy", "check mark"] {
+        for part in ["an AI, not a person", "What you write", "image", "name", "what I remember", "exchanges", "our server", "DeepSeek", "Chinese company",
+                     "AI models", "privacy policy", "\(ConsentSettings.minimumAge) or older", "check mark"] {
             XCTAssertTrue(en.contains(part), "英文同意书少了「\(part)」")
         }
         for text in [zh, en] {
@@ -486,6 +503,8 @@ nonisolated final class ConsentFlowTests: XCTestCase {
         XCTAssertEqual(ConsentSettings.privacyPolicyURL(preferredLocalization: "en").absoluteString, base + "?lang=en")
         XCTAssertEqual(ConsentSettings.privacyPolicyURL(preferredLocalization: "ja").absoluteString, base + "?lang=en")
         XCTAssertEqual(ConsentSettings.privacyPolicyURL(preferredLocalization: nil).absoluteString, base + "?lang=en")
+        XCTAssertEqual(ConsentSettings.supportURL(preferredLocalization: "zh-Hans").absoluteString,
+                       "https://tomriddlesdiary.yuan7407.workers.dev/support?lang=zh")
     }
 
     /// 空白纸上排一遍：对开照 `composeSpreadOpening`、单页照 `composeSinglePageOpening`（含线下提示要在纸上）。

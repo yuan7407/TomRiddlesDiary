@@ -1,6 +1,6 @@
 # server/ — Tom Riddle's Diary 安全后端（计划 G）
 
-让 Release / TestFlight / App Store 版本里的「魂」能说话，同时让永久 DeepSeek API key **只存在服务器上**，永远不进 App 包。
+让 Release / TestFlight / App Store 版本里的「魂」能说话，同时让永久的模型 API key（现在是 DeepSeek 的）**只存在服务器上**，永远不进 App 包。
 
 - 服务器只转发、不保存：不存、不记日记内容、图片、模型回应。
 - 防盗用靠 Apple **App Attest**（证明请求来自真的 App）加按设备限流，不做用户登录。
@@ -57,7 +57,7 @@ server/
 
 `/v1/chat` 的处理顺序：体积 → 证明（有 assertion 头：查 key → 验签、RP ID、counter 必须大于已存值 → 解析体 → 消费 challenge → 存新 counter；没有 assertion 头：放行开着且 Install-Id 是合法 UUID → 解析体 → 消费 challenge；都不满足 → 401 `attestation_required`）→ 校验 chat 形状 → 设备日上限 →（只放行的请求）放行全体日上限 → 转发。全体日上限放在最后扣，形状不对（400）和本设备已超限（429）的请求不消耗大家共用的额度。**带了 assertion 但验不过，一律 401，放行开关不会把失败的证明降级成放行。**
 
-转发给 DeepSeek 的体只由服务端拼：`model` 用服务端配置（客户端的丢掉）；`messages` 只收 `system`/`user`，内容只收字符串、`{type:"text"}`、`{type:"image_url", image_url:{url:"data:image/png;base64,..."}}`（只收 data: 地址）；`temperature` 夹到 [0, 1.5]；`max_tokens` 取 min(客户端值, 300)；固定 `stream:false`、`thinking:{type:"disabled"}`。上游非 200 → 我们回 502 只带状态码，不带上游响应体。
+转发给上游的体只由服务端拼：`model` 用服务端配置（客户端的丢掉）；`messages` 只收 `system`/`user`，内容只收字符串、`{type:"text"}`、`{type:"image_url", image_url:{url:"data:image/png;base64,..."}}`（只收 data: 地址）；`temperature` 夹到 [0, 1.5]；`max_tokens` 取 min(客户端值, 300)；固定 `stream:false`、`thinking:{type:"disabled"}`。上游非 200 → 我们回 502 只带状态码，不带上游响应体。
 
 ## 存什么、记什么
 
@@ -81,7 +81,7 @@ server/
 | `maxTokensCap` | 300 | 与客户端 `InteractionSettings.oracleRequest.maxTokens` 一致 |
 | `temperatureRange` | [0, 1.5] | 未经测量的护栏 |
 | `upstreamTimeoutMs` | 18000 毫秒 | 必须小于客户端单次超时 20 秒 |
-| `upstreamChatUrl` / `upstreamModel` | DeepSeek Chat Completions / `deepseek-v4-flash` | 与 App Debug 配置相同 |
+| `UPSTREAMS` | `deepseek` / `tencent-sg` / `tencent-us` | 每家的地址、模型名、key 放在哪个变量；用哪家由部署变量 `UPSTREAM` 选，见「换上游」 |
 | `appleBundleId` | `com.yuan7407.tomriddlesdiary` | App ID = TeamID.bundleID |
 | `acceptedAttestEnvironments` | `["production"]` | TestFlight 与 App Store 都是 production |
 
@@ -89,11 +89,28 @@ server/
 
 | 变量 | 必填 | 说明 |
 |---|---|---|
-| `DEEPSEEK_API_KEY` | 是（secret） | 缺了 Node 启动即退出、Workers 回 500 `misconfigured`；错误信息只写变量名 |
+| `UPSTREAM` | 否 | 日记转发给哪一家，空 = `deepseek`。写错名字按配置错误处理，不退回默认 |
+| `DEEPSEEK_API_KEY` | `UPSTREAM` 是 deepseek 时必填（secret） | 缺了 Node 启动即退出、Workers 回 500 `misconfigured`；错误信息只写变量名 |
+| `TOKENHUB_API_KEY` | `UPSTREAM` 是 tencent-* 时必填（secret） | 腾讯云 TokenHub 的 key，按地域独立，新加坡和硅谷不通用 |
 | `LOG_HASH_SALT` | 是（secret） | 随机 32 字节 |
 | `APPLE_TEAM_ID` | **待填** | 空 = App Attest 未配置：`/v1/attest` 回 503，启动日志写「Team ID 待填」 |
 | `ATTEST_BYPASS_UNTIL` | 否 | 临时放行开关，默认空 = 关，见下节 |
 | `PORT`、`STATE_FILE` | 仅 Node | 8787；`/opt/tomriddlesdiary/var/state.json` |
+
+## 换上游（DeepSeek ↔ 腾讯云 TokenHub）
+
+换上游等于换了「谁收到日记」，所以代码只占一半，另一半是告诉用户。**先改文案，再切开关。**
+
+1. 在腾讯云国际站开通 TokenHub，选地域（新加坡或硅谷）建 key，把 Zero Data Retention 打开（[快速开始](https://www.tencentcloud.com/document/product/1300/78939)、[数据协议](https://www.tencentcloud.com/document/product/1300/78953)）。
+2. 改用户看得到的公司名，一处都不能漏：
+   - App 同意书 `Sources/Configuration/ConsentSettings.swift`（中英文在 `Sources/Localizable.xcstrings`），并把 `noticeVersion` 加一，让用户重新同意；
+   - 隐私政策第 3、4、7 节和支持页（`docs/` 四个文件）；
+   - App Store Connect 里的审核备注和描述。
+3. 你本人：`npx wrangler secret put TOKENHUB_API_KEY`。
+4. `wrangler.toml` 的 `UPSTREAM` 改成 `tencent-sg` 或 `tencent-us`，重新部署。启动日志那一行会写「上游：…」。
+5. 用同一句测试话走一遍，再重跑真模型实测（`PersonaLiveEvalTests`）：人设是照 DeepSeek 调的，换了模型语气和「关照」的判断都要重看。
+
+**现状（2026-12-22）**：腾讯云两个预设只对过官方文档，没有发过真实请求；第 1 步的 key 到手后要先验证看图和关思考两项。
 
 ## 临时放行开关（ATTEST_BYPASS_UNTIL）
 

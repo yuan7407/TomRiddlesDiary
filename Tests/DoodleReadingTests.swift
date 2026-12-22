@@ -124,11 +124,13 @@ nonisolated final class DoodleReadingTests: XCTestCase {
     func testFooterLineForEachKind() {
         // 开头按当前语言取（测试宿主默认英文，2026-12-16 合进上架就绪后），所以从 `PaperLook.Printed` 拿，不写死中文。
         let words = PaperLook.Printed.heardWordsPrefix, drawing = PaperLook.Printed.heardDrawingPrefix
-        XCTAssertEqual(HeardLine.text(for: .words("今天下雨了")), words + "「今天下雨了」")
-        XCTAssertEqual(HeardLine.text(for: .illegible), words + "「看不清」")
+        // 引号和「看不清」也跟界面语言（2026-12-22），同样从 `PaperLook.Printed` 拿。
+        let p = PaperLook.Printed.self
+        XCTAssertEqual(HeardLine.text(for: .words("今天下雨了")), words + p.heardQuote("今天下雨了"))
+        XCTAssertEqual(HeardLine.text(for: .illegible), words + p.heardQuote(p.heardIllegible))
         XCTAssertEqual(HeardLine.text(for: .drawing("一朵云在下雨")), drawing + "一朵云在下雨")
         let long = String(repeating: "长", count: PaperLook.Printed.heardMaxCharacters + 3)
         XCTAssertEqual(HeardLine.text(for: .words(long)),
-                       words + "「" + String(repeating: "长", count: PaperLook.Printed.heardMaxCharacters) + "…」")
+                       words + p.heardQuote(String(repeating: "长", count: p.heardMaxCharacters) + "…"))
     }
 }

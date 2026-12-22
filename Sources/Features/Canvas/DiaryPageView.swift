@@ -118,8 +118,8 @@ struct DiaryPageView: View {
         )
     }
 
-    /// 开场白（他的话，在 Persona.json）。读一次就够：人设在一次运行里不会变。
-    private static let opening = OracleAssembly.bundledPersona()?.opening
+    /// 开场白（他的话，在 Persona.json），按界面语言取中文或英文那一组。读一次就够：人设和界面语言在一次运行里都不会变。
+    private static let opening = OracleAssembly.bundledPersona()?.opening(chinese: InterfaceLanguage.isChinese())
 
     var body: some View {
         // 外层不忽略安全区，只用来读真实的安全区；内层铺满全屏，是纸和页面坐标系。
@@ -304,6 +304,8 @@ struct DiaryPageView: View {
                             }),
                             soundOn: Binding(get: { sound.isEnabled }, set: { sound.setEnabled($0) }),
                             languageChanged: languageChanged,
+                            hasConsent: !model.needsSharingConsent,
+                            onWithdrawConsent: { model.revokeSharingConsent() },
                             onErase: {
                                 eraseEverything(spread: spread, size: geometry.size, insets: insets, safe: screen.safeAreaInsets)
                             }
@@ -367,7 +369,7 @@ struct DiaryPageView: View {
                 .task(id: openingReady ? modelGeneration : -1) {
                     guard openingReady, !model.openingShown else { return }
                     #if DEBUG
-                    // 截图演示除了同意书那一张都不开场：开场白只有中文，英文那套会印出中文（见 `ScreenshotDemo` 文件头）。
+                    // 截图演示除了同意书那一张都不开场（理由见 `ScreenshotDemo` 文件头）。
                     if let scene = ScreenshotDemo.scene, scene != .consent { return }
                     #endif
                     let hour = Calendar.current.component(.hour, from: Date())

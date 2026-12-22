@@ -155,6 +155,10 @@ nonisolated enum PaperLook {
         /// 做成本地化键，键就是中文原文，中英译文在 Localizable.xcstrings（2026-12-16 合进上架就绪时补齐，取代那边的「他读到的是：「%@」」整句键）。
         static var heardWordsPrefix: String { String(localized: "他读到的是：") }
         static var heardDrawingPrefix: String { String(localized: "他看到你画了：") }
+        /// 把他读到的原文引起来：中文用直角引号，英文用弯引号（跟界面语言）。
+        static func heardQuote(_ text: String) -> String { String(localized: "「\(text)」", comment: "页脚：他读到的原文，外面加引号") }
+        /// 看不清时印的词。协议里模型写的是 `HeardOnPage.illegibleWord`（固定中文），这里是印给人看的那一版。
+        static var heardIllegible: String { String(localized: "看不清", comment: "页脚：他没认出你写的字") }
 
         /// 页眉、页码离纸边多远（原型单位）。离书口 46；日期基线离上边 44；页码基线离下边 30。
         static let outerMargin: Double = 46

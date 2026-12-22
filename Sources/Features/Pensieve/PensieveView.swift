@@ -6,6 +6,7 @@
 //  · 对开时一屏两页（他那两栏，`ReplyComposer.facingColumns`），外屏一页；左右划翻页（往右划翻回前面，同半合翻旧页的方向）。
 //  · 他的字用 `HandwritingReplayView(.finished)`（干墨），你那句用 `InkImpression`（沉进纸里的褐墨）。
 //  · 最后一页：语言三项、声音开着 / 关着（当前项下面一道墨线）与「删除全部日记」——点它只翻出确认页（`PensieveEraseConfirm`），不会直接删。
+//    已经同意时还有「撤回同意」（2026-12-22），点了当场生效并印一句「已经撤回」。
 //    声音点了当场生效（`DiaryPageView` 把绑定接到 `DiarySound.setEnabled(_:)`）；语言下次启动生效。
 //  · 记忆或历史读不出、有字写不出来：用印刷体如实印出来（印刷的是系统，`PrintedNotice`）。
 //  · 当前那一项（语言、声音）除了墨线，还给 VoiceOver 报「已选」（`.isSelected`，2026-12-17 冥想盆后续审阅补）：
@@ -35,16 +36,23 @@ struct PensieveView: View {
     @Binding var soundOn: Bool
     /// 这一次运行里改过语言没有：改过就印「下次打开时生效」。
     let languageChanged: Bool
+    /// 现在有没有可撤回的同意。
+    let hasConsent: Bool
+    /// 点了「撤回同意」。
+    let onWithdrawConsent: () -> Void
     /// 两步确认都过了，真的删。
     let onErase: () -> Void
 
+    /// 这一次打开里刚撤回过：印一句「已经撤回」，不让人点了却看不出生效没有。
+    @State private var withdrewConsent = false
+    @Environment(\.openURL) private var openURL
     @State private var book: Result<PensieveBook, Error>?
     @State private var screen = 0
     @State private var confirmingErase = false
 
     private var layoutKey: [Double] {
         [columns.map(\.width).min() ?? 0, columns.map(\.height).min() ?? 0, Double(archive.turns.count),
-         Double(summary?.count ?? -1), Double(name?.count ?? -1)]
+         Double(summary?.count ?? -1), Double(name?.count ?? -1), hasConsent ? 1 : 0]
     }
 
     var body: some View {
@@ -52,7 +60,8 @@ struct PensieveView: View {
             switch book {
             case .success(let book):
                 PensieveLeaves(spread: spread, columns: columns, book: book, screen: screen, language: language, soundOn: soundOn,
-                               notices: problems + uncoveredNotice(book) + (languageChanged ? [PensieveLook.languageTakesEffectLater] : []),
+                               notices: problems + uncoveredNotice(book) + (languageChanged ? [PensieveLook.languageTakesEffectLater] : [])
+                                   + (withdrewConsent ? [PensieveLook.withdrawnNotice] : []),
                                onTarget: act)
             case .failure(let error):
                 PaperBackground(spread: spread)
@@ -78,11 +87,12 @@ struct PensieveView: View {
 
     private func layOut() async {
         let width = columns.map(\.width).min() ?? 0, height = columns.map(\.height).min() ?? 0
-        let name = name, summary = summary, archive = archive
+        let name = name, summary = summary, archive = archive, hasConsent = hasConsent
         let result = await Task.detached(priority: .userInitiated) {
             Result {
                 try PensievePages.make(name: name, summary: summary, archive: archive,
-                                       columnWidth: width, columnHeight: height, calendar: .current)
+                                       columnWidth: width, columnHeight: height, calendar: .current,
+                                       canWithdrawConsent: hasConsent)
             }
         }.value
         book = result
@@ -107,6 +117,10 @@ struct PensieveView: View {
         switch action {
         case .language(let chosen): language = chosen
         case .sound(let on): soundOn = on
+        case .contact: openURL(ConsentSettings.supportURL())
+        case .withdrawConsent:
+            onWithdrawConsent()
+            withdrewConsent = true
         case .erase: withAnimation { confirmingErase = true }
         }
     }
@@ -213,6 +227,8 @@ struct PensievePageView: View {
         case .language(.english): PensieveLook.languageEnglish
         case .sound(true): PensieveLook.soundTitle + " " + PensieveLook.soundOn
         case .sound(false): PensieveLook.soundTitle + " " + PensieveLook.soundOff
+        case .contact: PensieveLook.contactEntry
+        case .withdrawConsent: PensieveLook.withdrawEntry
         case .erase: PensieveLook.eraseEntry
         }
     }

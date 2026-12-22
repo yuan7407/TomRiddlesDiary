@@ -168,6 +168,12 @@ nonisolated enum PensieveLook {
     static var soundTitle: String { String(localized: "声音") }
     static var soundOn: String { String(localized: "开着") }
     static var soundOff: String { String(localized: "关着") }
+    /// 联系与举报（2026-12-22）：审核准则 1.2 要求生成 AI 内容的 App 有举报渠道，1.5 要求 App 里找得到联系方式。点了打开支持页。
+    static var contactEntry: String { String(localized: "联系我们，举报回应") }
+    /// 撤回同意（2026-12-22）：隐私政策第 7 节和审核准则 5.1.1(ii) 都要求随时能撤。只在已经同意时出现；点了当场生效，不用二次确认——
+    /// 撤错了在纸上再画一个勾就回来，不丢任何东西。
+    static var withdrawEntry: String { String(localized: "撤回同意") }
+    static var withdrawnNotice: String { String(localized: "已经撤回，之后什么都不再发出去。想重新开始，就在纸上再画一个勾。") }
     static var eraseEntry: String { String(localized: "删除全部日记") }
     static var eraseExplanation: String {
         String(localized: "会删掉：所有日记页、他记得的称呼和事、冥想盆里的全部对话、加密用的钥匙、语言选择、声音开关。删了不能恢复，本子会回到第一次打开的样子。")

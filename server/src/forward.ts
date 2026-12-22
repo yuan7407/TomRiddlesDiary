@@ -8,7 +8,7 @@
 // 为什么回应要瘦身：只回 content 与 finish_reason（客户端 ChatCompletionsOracle.firstMessage 只读这两个），
 // 上游非 200 时只回状态码、不带上游响应体——那里面可能有账户信息或回显的请求内容。
 
-import type { Settings } from "./settings.js";
+import type { Settings, Upstream } from "./settings.js";
 
 /** 上游请求体里的一条消息。 */
 type ContentBlock = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
@@ -54,7 +54,7 @@ function sanitizeContent(content: unknown): string | ContentBlock[] | null {
 /**
  * 把客户端发来的 chat 对象按白名单重拼成上游请求体。形状不对返回 null（调用方回 400 bad_request）。
  */
-export function buildUpstreamBody(chat: unknown, settings: Settings): UpstreamBody | null {
+export function buildUpstreamBody(chat: unknown, settings: Settings, model: string): UpstreamBody | null {
   if (typeof chat !== "object" || chat === null || Array.isArray(chat)) return null;
   const c = chat as Record<string, unknown>;
   if (!Array.isArray(c.messages) || c.messages.length === 0) return null;
@@ -69,7 +69,7 @@ export function buildUpstreamBody(chat: unknown, settings: Settings): UpstreamBo
   }
 
   const body: UpstreamBody = {
-    model: settings.upstreamModel,
+    model,
     messages,
     max_tokens: settings.maxTokensCap,
     stream: false,
@@ -103,7 +103,7 @@ export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
  */
 export async function callUpstream(
   body: UpstreamBody,
-  options: { fetch: FetchLike; apiKey: string; settings: Settings },
+  options: { fetch: FetchLike; apiKey: string; upstream: Upstream; settings: Settings },
 ): Promise<UpstreamResult> {
   const controller = new AbortController();
   let timedOut = false;
@@ -114,7 +114,7 @@ export async function callUpstream(
   try {
     let response: Response;
     try {
-      response = await options.fetch(options.settings.upstreamChatUrl, {
+      response = await options.fetch(options.upstream.chatUrl, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${options.apiKey}`,

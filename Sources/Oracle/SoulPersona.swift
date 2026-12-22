@@ -46,6 +46,11 @@ nonisolated struct SoulPersona: Equatable, Sendable, Decodable {
 
     /// 翻开本子时他先说的话（计划 P6）。可选：没有这一段的人设就不开场，不编一句顶上。
     let opening: Opening?
+    /// 英文界面用的开场白（2026-12-22 用户定：英文版跟系统语言走）。同样可选，缺了就用上面那一组。
+    let openingEnglish: Opening?
+
+    /// 按界面语言取开场白。英文那组缺了就退回中文那组：总比不开场强，而且 `OpeningTests` 守着两组都在。
+    func opening(chinese: Bool) -> Opening? { chinese ? opening : openingEnglish ?? opening }
 
     nonisolated struct Opening: Equatable, Sendable, Decodable {
         /// 按钟点分组：`hour < before` 的第一组生效。

@@ -19,10 +19,10 @@ import XCTest
 @testable import TomRiddlesDiary
 
 nonisolated final class OpeningTests: XCTestCase {
-    private func bundledOpening() throws -> SoulPersona.Opening {
+    private func bundledOpening(chinese: Bool = true) throws -> SoulPersona.Opening {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let persona = try SoulPersonaLoader.decode(Data(contentsOf: root.appendingPathComponent("Sources/Resources/Persona.json")))
-        return try XCTUnwrap(persona.opening, "Persona.json 里没有 opening")
+        return try XCTUnwrap(chinese ? persona.opening : persona.openingEnglish, "Persona.json 里没有 opening / openingEnglish")
     }
 
     /// 一天的每个钟点都要有一句，不许有开不了场的时段。
@@ -51,6 +51,22 @@ nonisolated final class OpeningTests: XCTestCase {
                 }
             }
         }
+    }
+
+    /// 英文界面有自己的开场白（2026-12-22 用户定）：每个钟点都有、一个汉字也没有、不报名字、每个字都写得出来。
+    func testEnglishOpeningIsCompleteAndWritable() throws {
+        let opening = try bundledOpening(chinese: false)
+        for hour in 0 ..< 24 {
+            for name in [nil, "Sam"] {
+                let lines = try XCTUnwrap(opening.lines(hour: hour, name: name), "\(hour) 点开不了场")
+                XCTAssertFalse(lines.unicodeScalars.contains { $0.properties.isIdeographic }, "英文开场白里有汉字：\(lines)")
+                for his in ["Tom", "Riddle", "Voldemort"] { XCTAssertFalse(lines.contains(his), lines) }
+                let laid = try GlyphStrokeLayout(rules: BookFeel.lineBreaking).layOut(lines, configuration: GlyphStrokeLayoutConfiguration(
+                    glyphSize: 34, lineWidth: 320, lineSpacingRatio: SoulHand.lineSpacingRatio, origin: CGPoint(x: 0, y: 0), hand: ReplyComposer.hand(seed: 1)))
+                XCTAssertTrue(laid.uncoveredCharacters.isEmpty, "写不出来的字：\(laid.uncoveredCharacters)")
+            }
+        }
+        XCTAssertEqual(opening.lines(hour: 14, name: "Sam"), "You came back, Sam.\nWhat would you like to write?")
     }
 
     /// 提示不说「在这一页」，说哪里都能写、用手指或笔、跟「？」对话（2026-11-19 用户）。

@@ -232,7 +232,7 @@ App 里的声音**全部由本项目的代码在运行时程序化合成**（滤
 
 | 编号 | 内容 |
 |---|---|
-| G1 | ⚙ 转发服务（`server/`）海外已部署到 Cloudflare Workers，上海待备案：持永久 Key、App Attest 校验 + 临时放行开关、按设备日限额（未经测量）、challenge 防重放、只转发不保存、日志只有元数据 |
+| G1 | ⚙ 转发服务（`server/`）海外已部署到 Cloudflare Workers，上海待备案：持永久 Key、App Attest 校验 + 临时放行开关、按设备日限额（未经测量）、上游可切换（DeepSeek / 腾讯云 TokenHub，后者未经真实请求验证）、challenge 防重放、只转发不保存、日志只有元数据 |
 | G2 | ✅ Release 只调自建后端（`BackendTransport`），请求里没有 Authorization；Debug 仍直连 DeepSeek |
 | G3 | ✅ 接线：Release 用 `Config/Release-Info.plist` 放 `BACKEND_OVERSEAS_HOST` / `BACKEND_CHINA_HOST`（海外已填 `tomriddlesdiary.yuan7407.workers.dev`，大陆待备案后填），App Attest entitlement 只挂 Release |
 | G4 | ⚙ 海外账号走 Cloudflare Workers；中国大陆账号等上海服务器备案对外后再接，在那之前先试海外、连不上就明说。无论哪条路，日记都经 DeepSeek（杭州）处理 |
@@ -258,14 +258,14 @@ App 里的声音**全部由本项目的代码在运行时程序化合成**（滤
 | L1（bundle ID） | ✅ `com.yuan7407.tomriddlesdiary`（测试 target 加 `.tests`）。在开发者后台注册时若被占用再换；改了之后手机上原来的开发版会变成另一个 App，旧记忆不会迁过来 |
 | L2（图标） | ✅ 2026-12-17 改（v2，用户选「④a 旧金纸」）：不再画书封面，改成 TOM'S DIARY 字标 + 墨滴撇号，背景是做旧金纸（暖色渐变、斑驳纸纹、暗角）加四角淡星光。`AppIcon.appiconset` 里三张 1024×1024 不透明方图（不切圆角）：浅色 `AppIcon.png`、深色 `AppIcon-Dark.png`（深棕黑纸 + 金色渐变字）、着色 `AppIcon-Tinted.png`（灰度，系统上色）；透明 / 玻璃外观由系统从这几张推出，没做 Icon Composer 的 `.icon`。字体 Cinzel Decorative Black（Natanael Gama，SIL OFL 1.1，已转曲，包里不含字体文件）；纸纹、星光是代码生成的，没有第三方素材。源图层与生成脚本在本机 `.agents/tasks/icon-v2/`（不进库）。旧的皮面图标与备选 `AppIcon-TomRiddlesDiary` 已删 |
 | L3（显示名） | ✅ Tom Riddle's Diary；简体中文系统下「汤姆·里德尔的日记」（`InfoPlist.xcstrings`） |
-| L4（同意界面） | ✅ 「？」手写同意书，画勾才读，勾按形状本地识别，同意存进加密记忆、可撤回（入口在冥想盆）；同意前一个请求都不发 |
+| L4（同意界面） | ✅ 「？」手写同意书，画勾才读，勾按形状本地识别，同意存进加密记忆、可撤回（冥想盆最后一页「撤回同意」）；2026-12-22 起写明回你的是 AI、经我们的服务器、年满 18 周岁，同意书改版后旧的勾作废重问；同意前一个请求都不发 |
 | L5（隐私政策） | ✅ 已起草 `docs/privacy-policy.md` / `.en.md`，逐条对照代码。托管网址、DeepSeek 隐私政策链接、联系方式待定 |
 | L6（加密申报） | ✅ `ITSAppUsesNonExemptEncryption = NO`（只有 HTTPS 与系统 CryptoKit，依据 Apple「Complying with Encryption Export Regulations」）。**待用户确认**：文档写的是「通常豁免」、没点名本地 CryptoKit 加密；年终自我分类报告是否适用未核实 |
 | L7（普通 iPhone 实测） | ✅ 2026-12-16（模拟器）。iPhone 17 模拟器全量测试通过。没有合页的设备系统不报合页姿态，原来开场一直等不到、同意书不出现；现在等 1.5 秒没报就按单页屏处理（有封面、滑开后写同意书）。iPhone 17 与 iPad (A16) 兼容模式实际启动截图过。已知：iPad 兼容模式上同意书第一行压着页眉日期（见 MEMORY 风险） |
 | L8（合进 main） | 未做，等三个并行运行都合进 `feature/duikai-merge-and-duo` 后另做 |
 | L9（通知提醒） | ✅ 画勾同意时申请一次系统通知权限；一天没写在本机提醒一次（每写一轮往后推 24 小时）；拒绝了不再问 |
 | L10（求助条按地区） | ✅ 美、加、英、澳、日、港、台、新（以及保留的大陆）显示当地号码，来源链接写在 `Configuration/CrisisLines.swift`；其余地区显示不含号码的通用说明。发布前与每个大版本前重新打开来源核对 |
-| L11（本地化） | ✅ 界面文案中英两套（`Localizable.xcstrings`），默认跟随系统语言，开发语言 en。魂的回应由模型按你的语言写；页眉日期页码仍是中文数字；繁体中文系统显示英文 |
+| L11（本地化） | ✅ 界面文案中英两套（`Localizable.xcstrings`），默认跟随系统语言，开发语言 en。魂的回应由模型按你的语言写；开场白、页眉日期、页码、页脚引号 2026-12-22 起也跟界面语言；繁体中文系统显示英文 |
 
 ### M 迁到 iPhone Duo（对开）
 
