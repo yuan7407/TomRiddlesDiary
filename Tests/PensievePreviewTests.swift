@@ -55,7 +55,7 @@ nonisolated final class PensievePreviewTests: XCTestCase {
         try PensievePages.make(name: "Harry", summary: "他养了一只叫南瓜的猫。最近总是睡不好，凌晨三点还醒着。下雨天会更想家。",
                                archive: archive(),
                                columnWidth: columns.map(\.width).min()!, columnHeight: columns.map(\.height).min()!,
-                               calendar: Calendar(identifier: .gregorian))
+                               calendar: Calendar(identifier: .gregorian), canWithdrawConsent: true)
     }
 
     /// 左下角的盆，摆在和 App 里同一个位置。

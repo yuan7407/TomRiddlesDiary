@@ -129,7 +129,8 @@ nonisolated enum PensievePages {
         blocks.append(Block(text: look.contactEntry, ink: .his, glyph: entry, gapInGlyphs: look.sectionGapInGlyphs,
                             target: .contact, splittable: false))
         if canWithdrawConsent {
-            blocks.append(Block(text: look.withdrawEntry, ink: .his, glyph: entry,
+            // 间距用整节的那一档：点击区比字上下各大半个字（`tapPaddingInGlyphs`），挨得近了点「联系我们」会点成撤回。
+            blocks.append(Block(text: look.withdrawEntry, ink: .his, glyph: entry, gapInGlyphs: look.sectionGapInGlyphs,
                                 target: .withdrawConsent, splittable: false))
         }
         blocks.append(Block(text: look.eraseEntry, ink: .his, glyph: entry, target: .erase, splittable: false,

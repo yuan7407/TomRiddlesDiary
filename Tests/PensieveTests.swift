@@ -186,6 +186,13 @@ nonisolated final class PensieveTests: XCTestCase {
                    let erase = page.targets.first(where: { $0.action == .erase }) {
                     XCTAssertLessThanOrEqual(withdraw.region.bottom, erase.region.top, "撤回和删除叠在一起，会点错")
                 }
+                // 点击区比字大一圈（同 `PensieveLeaves` 里那一圈）。撤回当场生效，它的点击区不能和邻居重叠。
+                let pad = PensieveLook.tapPaddingInGlyphs * PensievePages.entryGlyph
+                for target in page.targets where target.action != .withdrawConsent {
+                    guard let withdraw = page.targets.first(where: { $0.action == .withdrawConsent }) else { continue }
+                    let gap = max(withdraw.region.top - target.region.bottom, target.region.top - withdraw.region.bottom)
+                    XCTAssertGreaterThanOrEqual(gap, 2 * pad - 0.5, "「撤回同意」和 \(target.action) 的点击区重叠")
+                }
             }
         }
     }

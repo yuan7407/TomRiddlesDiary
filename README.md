@@ -71,7 +71,7 @@ scripts/                  repo_check.sh（提交前检查）、check_oracle_key.
 | 手感数值 | ⚙️ 结构都修完了，**数值没有真人笔迹依据**（A10 量尺已就位） |
 | 回应边上的小画 | ✅ 10 个手绘小画，话题精准对上才出（模型选、本地拦危机轮次与限频），逐笔画在他的话旁边（V 组）。**还没人在真机上看过它长出来** |
 | 存储 / 删除数据 | ⚙ 他的记忆（K 组）与对话历史（Q1）加密存在本机；纸上的页还不保存，关掉 App 就没了；冥想盆底部可删除全部日记（Q4，两步确认） |
-| 安全后端（G 组） | ⚙ 2026-12-16 海外后端已部署到 Cloudflare Workers（`tomriddlesdiary.yuan7407.workers.dev`），Release 已填这个主机名；Debug 照旧直连。**Worker 上的 DeepSeek key 被上游拒（401，用户 16:17 UTC 重放后复测仍 401），魂还说不出话，待用户核对 key**。App Attest 校验等 Team ID；在那之前临时放行开着，到 2026-12-23 14:49 UTC 自动关（风险见 server/README.md）。上海服务器未写入，等备案 |
+| 安全后端（G 组） | ⚙ 2026-12-16 海外后端已部署到 Cloudflare Workers（`tomriddlesdiary.yuan7407.workers.dev`），Release 已填这个主机名；Debug 照旧直连。**Worker 上的 DeepSeek key 被上游拒（401，用户 16:17 UTC 重放后复测仍 401），魂还说不出话，待用户核对 key**。App Attest 校验等 Team ID；临时放行已于 2026-12-22 随重新部署关闭（风险见 server/README.md）。上海服务器未写入，等备案 |
 | 上架就绪（L 组） | ⚙ 2026-12-15：bundle ID、显示名、加密申报、隐私清单、中英本地化、开场同意（画勾）、通知提醒、求助条按地区、图标、隐私政策草稿都已做；普通 iPhone / iPad 兼容模式上同意书不出现已修（见 L7），待用户确认项见 MEMORY「待用户决定」第 6 条 |
 
 ## 运行与验证
@@ -100,7 +100,7 @@ xcodebuild -project TomRiddlesDiary.xcodeproj -scheme TomRiddlesDiary \
 bash scripts/repo_check.sh
 ```
 
-预期 `637 tests, 0 failures` 与 `✓ 检查通过`（2026-12-16 计划 G 合入后在 iPhone Duo 实测，跳过 6 条；iPhone 17 上最后一次是 608 个时，跳过 10 条；跳过的是真钥匙串删除、27 才有的识别和两类真模型实测）。真模型实测默认跳过：测人设在 xcodebuild 前加 `TEST_RUNNER_TOM_LIVE_EVAL=1`（`PersonaLiveEvalTests`），测涂鸦与小画加 `TEST_RUNNER_LIVE_ORACLE=1`（`LiveOracleProbeTests`），都会联网花钱。
+预期 `647 tests, 0 failures` 与 `✓ 检查通过`（2026-12-22 在 iPhone Duo 与 iPhone 17 模拟器实测，都跳过 6 条；跳过的是真钥匙串删除、27 才有的识别和两类真模型实测）。真模型实测默认跳过：测人设在 xcodebuild 前加 `TEST_RUNNER_TOM_LIVE_EVAL=1`（`PersonaLiveEvalTests`），测涂鸦与小画加 `TEST_RUNNER_LIVE_ORACLE=1`（`LiveOracleProbeTests`），都会联网花钱。
 
 模拟器能跑不等于体验通过：手感、书写节奏、触感、毫米换算和中文识别都必须 Duo 真机主观评审。
 
